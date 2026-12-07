@@ -71,6 +71,18 @@ def hwrows():
             out += f'<tr><td><span class="key {fam}"></span>{lab}</td><td class="n">{sp}&times;</td><td class="n">{len(r)}</td><td class="n">{j("rmse", 2)}</td><td class="n">{j("peak", 1)}</td><td class="n">{j("ori", 2)}</td></tr>'
     return out
 
+# ---------- simulated prediction next to each robot run ----------
+def sim_vs_robot():
+    S = json.loads((DATA / "sim_vs_robot.json").read_text()); top = 0.4; x = lambda v: f"{92 * v / top:.2f}%"
+    grid = "".join(f'<i style="left:{x(v)}"></i><em style="left:{x(v)}">{v:g} mm</em>' for v in (0, 0.1, 0.2, 0.3, 0.4)); out = ""
+    for c, lab, sp in (("MPC (feasible ref)", "MPC", 0.1), ("MPC (feasible ref)", "MPC", 0.15), ("PID+g", "PID + gravity", 0.1)):
+        real = [r["rmse"] for r in hw["runs"] if r["controller"] == c and r["speed"] == sp and "20261204" in r["file"]]
+        sim = {r["slider"] == 1: r["rmse_mm"] for r in S if r["controller"] == c and r["speed"] == sp}
+        tip = f"{lab} at {sp:g}x: robot {', '.join(f'{v:.2f}' for v in real)} mm, simulated {sim[False]:.2f} mm, without the slider {sim[True]:.2f} mm"
+        out += (f'<div class="dots-row" title="{tip}"><div class="dots-name"><span class="key model"></span>{lab}, {sp:g}&times;</div><div class="dots-track" role="img" aria-label="{tip}">'
+                f'<span class="tick off" style="left:{x(sim[True])}"></span><span class="tick" style="left:{x(sim[False])}"></span>' + "".join(f'<span class="dots-mark" style="left:{x(v)}"></span>' for v in real) + "</div></div>")
+    return f'<div class="dots still"><div class="dots-grid">{grid}</div>{out}</div>'
+
 # ---------- data files ----------
 steps = [s for s in hw["steps"] if s["joint"] == 0]; pick = {}
 for s in steps: pick[s["slider"]] = s          # last run per slider
@@ -102,7 +114,7 @@ LOGO = '<svg viewBox="0 0 40 24" fill="none" aria-hidden="true"><path d="M20 12C
 ARROW = '<svg class="arr" viewBox="0 0 22 12" fill="none" aria-hidden="true"><path d="M0 6h19M14 1l6 5-6 5" stroke="currentColor" stroke-width="1.6"/></svg>'
 PINS = json.loads((DATA / "pins.json").read_text())
 PINS = "".join(f'<span class="pin" style="left:{100 * x:.1f}%;top:{100 * y:.1f}%" aria-hidden="true">{i + 1}</span>' for i, (x, y) in enumerate(PINS))
-SUB = {"%ARROW%": ARROW, "%PINS%": PINS, "%HWROWS%": hwrows(), "%BENCHTABLE%": bench_table(), "%HEAT%": heat()}
+SUB = {"%ARROW%": ARROW, "%PINS%": PINS, "%HWROWS%": hwrows(), "%BENCHTABLE%": bench_table(), "%HEAT%": heat(), "%SIMREAL%": sim_vs_robot()}
 def tex(body):
     """Typeset \\(...\\) and $$...$$ with KaTeX at build time."""
     pat = re.compile(r"\$\$(.+?)\$\$|\\\((.+?)\\\)", re.S); found = [(m[0] or m[1], bool(m[0])) for m in pat.findall(body)]

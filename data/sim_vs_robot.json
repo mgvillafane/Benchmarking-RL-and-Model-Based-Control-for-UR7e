@@ -1,0 +1,44 @@
+[
+ {
+  "controller": "MPC (feasible ref)",
+  "speed": 0.1,
+  "slider": 0.4,
+  "rmse_mm": 0.2325,
+  "peak_mm": 0.891
+ },
+ {
+  "controller": "MPC (feasible ref)",
+  "speed": 0.1,
+  "slider": 1.0,
+  "rmse_mm": 0.064,
+  "peak_mm": 0.343
+ },
+ {
+  "controller": "MPC (feasible ref)",
+  "speed": 0.15,
+  "slider": 0.6,
+  "rmse_mm": 0.1992,
+  "peak_mm": 0.734
+ },
+ {
+  "controller": "MPC (feasible ref)",
+  "speed": 0.15,
+  "slider": 1.0,
+  "rmse_mm": 0.0829,
+  "peak_mm": 0.393
+ },
+ {
+  "controller": "PID+g",
+  "speed": 0.1,
+  "slider": 0.4,
+  "rmse_mm": 0.2427,
+  "peak_mm": 0.767
+ },
+ {
+  "controller": "PID+g",
+  "speed": 0.1,
+  "slider": 1.0,
+  "rmse_mm": 0.0586,
+  "peak_mm": 0.279
+ }
+]
