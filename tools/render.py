@@ -103,6 +103,13 @@ def replay(test=False):
     last = compose(len(times) - 1)
     encode(itertools.chain((compose(n) for n in range(len(times))), [last] * (fps * 2)), str(W / "hardware_replay.mp4"), fps, 21); last.save(W / "hardware_replay_poster.png")
 
+SLATE = (44, 49, 60)
+def deorange(im):
+    """Swap the orange path for slate: orange is reserved for learned controllers."""
+    A = np.asarray(im.convert("RGB"), np.float32); o = np.array(ORANGE[:3], np.float32); o = o * 255 if o.max() <= 1 else o
+    a = np.clip((A[..., :1] - A[..., 2:]) / (o[0] - o[2]), 0, 1)
+    return Image.fromarray((A + a * (np.array(SLATE, np.float32) - o)).clip(0, 255).astype(np.uint8))
+
 def wrist(test=False):
     from view import make_controller, simulate
     from ur7e_bench.metrics import tracking_metrics
@@ -124,8 +131,8 @@ def wrist(test=False):
     def compose(n):
         im = Image.new("RGB", (2 * w, h + 140), "white"); dr = ImageDraw.Draw(im)
         for c, (name, col, r, err, mt) in enumerate(meta):
-            im.paste(contact(Image.open(f"{FR}/wr_{c}_{n:04d}.png"), (tuple(r.tcp_ref.mean(0) + np.array([0.02, -0.02, -0.035])), WAZ, WEL, 0.60), w, h, pad=22), (c * w, 78)); k = int(np.searchsorted(r.t, times[n]).clip(0, len(r.t) - 1))
-            dr.rectangle([c * w + 36, 40, c * w + 44, 78], fill=col)
+            im.paste(contact(deorange(Image.open(f"{FR}/wr_{c}_{n:04d}.png")), (tuple(r.tcp_ref.mean(0) + np.array([0.02, -0.02, -0.035])), WAZ, WEL, 0.60), w, h, pad=22), (c * w, 78)); k = int(np.searchsorted(r.t, times[n]).clip(0, len(r.t) - 1))
+            dr.rectangle([c * w + 36, 40, c * w + 44, 78], fill=SLATE if col == ORANGE else col)
             dr.text((c * w + 60, 34), ["MPC on the raw IK reference", "MPC on a feasible plan"][c], font=f1, fill=INK)
             s = f"{err[k]:.2f} mm"; tw = dr.textlength(s, font=f2); dr.text(((c + 1) * w - 40 - tw, 46), s, font=f2, fill=(91, 98, 110))
         dr.line([(w, 30), (w, h + 70)], fill=(225, 229, 235), width=2)

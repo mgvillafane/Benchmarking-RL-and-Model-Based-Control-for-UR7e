@@ -5,7 +5,7 @@
 
 Pages are in src/, numbers in data/, videos and pictures in media/. Edit those, never the output.
 """
-import csv, html, json, math, pathlib, re, shutil, subprocess, sys
+import csv, html, json, math, pathlib, re, shutil, statistics, subprocess, sys
 W = pathlib.Path(__file__).resolve().parent; SRC, DATA = W / "src", W / "data"; OUT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else W.parent / "ur7e-website")
 BASE = "https://mgvillafane.github.io/Benchmarking-RL-and-Model-Based-Control-for-UR7e/"
 A = OUT / "assets"
@@ -83,6 +83,23 @@ def sim_vs_robot():
                 f'<span class="tick off" style="left:{x(sim[True])}"></span><span class="tick" style="left:{x(sim[False])}"></span>' + "".join(f'<span class="dots-mark" style="left:{x(v)}"></span>' for v in real) + "</div></div>")
     return f'<div class="dots still"><div class="dots-grid">{grid}</div>{out}</div>'
 
+# ---------- paths the policies never trained on ----------
+def new_paths(speed="1.0"):
+    rows = [r for r in csv.DictReader(open(DATA / "new_paths.csv", encoding="utf8")) if r["speed"] == speed]; T = ("figure8", "figure8_tuck", "circle")
+    def cell(c, t):     # mean over robots, then median over seeds; failed if any run failed
+        seeds = {}
+        for r in rows:
+            if r["controller"] == c and r["task"] == t: seeds.setdefault(r["seed"], []).append(None if r["failed"] == "True" else float(r["rmse_mm"]))
+        if any(v is None for x in seeds.values() for v in x): return None
+        return statistics.median(statistics.mean(x) for x in seeds.values())
+    h = '<table><thead><tr><th>Controller</th><th style="text-align:right">Original figure-8</th><th style="text-align:right">Moved to the resting pose</th><th style="text-align:right">Circle, a new path</th></tr></thead><tbody>'
+    for c, lab, fam in (("MPC (feasible ref)", "MPC", "model"), ("PID+g (feasible ref)", "PID + gravity", "model"), ("PID+ModelFF refined (feasible ref)", "PID + model FF", "model"),
+                        ("PPO residual (published)", "Residual PPO", "hybrid"), ("SAC residual", "Residual SAC", "hybrid"), ("PPO (published, tracking)", "PPO", "learned")):
+        if not any(r["controller"] == c for r in rows): continue
+        v = [cell(c, t) for t in T]; h += f'<tr><td><span class="key {fam}"></span>{lab}</td>' + "".join('<td class="h fail">Failed</td>' if x is None else f'<td class="h" style="{shade(x)}">{x:.2f}</td>' for x in v) + "</tr>"
+        print("new paths", lab, [None if x is None else round(x, 3) for x in v])
+    return h + "</tbody></table>"
+
 # ---------- data files ----------
 steps = [s for s in hw["steps"] if s["joint"] == 0]; pick = {}
 for s in steps: pick[s["slider"]] = s          # last run per slider
@@ -99,6 +116,8 @@ wcsv("robot_paths.csv", ["controller", "t_s", "target_x_mm", "target_z_mm", "err
 wcsv("benchmark.csv", ["task", "load", "controller", "rmse_mm_0.25x", "rmse_mm_0.5x", "rmse_mm_0.75x", "rmse_mm_1x"],
      [[k.split("|")[0], {"held": "held-out robots", "ood": "+2 kg payload"}[k.split("|")[1]], c] + [fmt(x) for x in v] for k, t in SETS.items() for c, v in V[t].items() if c != "_head"])
 
+for f in ("new_paths.csv",): shutil.copy(DATA / f, A / "data" / f)
+
 # ---------- media ----------
 for f in (W / "media").iterdir(): shutil.copy(f, A / "media" / f.name)
 
@@ -106,7 +125,7 @@ for f in (W / "media").iterdir(): shutil.copy(f, A / "media" / f.name)
 PAGES = [("index", "Introduction", "Learned vs. model-based control on a UR7e", "A fair comparison of reinforcement learning and model-based control for path tracking on a real UR7e robot arm.", None, None),
  ("design", "Design", "A fair fight, by design", "The criteria, the controllers and the trade-offs behind our UR7e control benchmark.", "Any controller can be made to look good or bad. These are the rules we set so neither side could win by accident, and the controllers we put through them.", [("criteria", "Criteria"), ("design", "Chosen design"), ("tradeoffs", "Trade-offs"), ("impact", "Robustness, durability, efficiency")]),
  ("implementation", "Implementation", "From simulator to robot arm", "The hardware, software and step-by-step operation of our UR7e controllers.", "The arm, the parts, the code, and what happens during one run.", [("hardware", "Hardware"), ("parts", "Parts"), ("software", "Software"), ("run", "Step by step")]),
- ("results", "Results", "MPC won, on the arm and in simulation", "Tracking results for MPC, PID, PPO, SAC and residual RL on a real UR7e and in simulation.", "Ten runs on the real robot, nine controllers in simulation, and the conditions that break them.", [("robot", "On the real arm"), ("benchmark", "Full benchmark"), ("setup-matters", "Setup matters"), ("robust", "What breaks them"), ("learning", "PPO learning"), ("pose", "A new pose")]),
+ ("results", "Results", "MPC won, on the arm and in simulation", "Tracking results for MPC, PID, PPO, SAC and residual RL on a real UR7e and in simulation.", "Ten runs on the real robot, nine controllers in simulation, and the conditions that break them.", [("robot", "On the real arm"), ("benchmark", "Full benchmark"), ("setup-matters", "Setup matters"), ("robust", "What breaks them"), ("learning", "PPO learning"), ("pose", "New places and paths")]),
  ("conclusion", "Conclusion", "What we learned, and what we would fix", "How the results met the design criteria, what went wrong, and what we would do next.", "The answer is clear for this task. The road to it was less tidy.", [("criteria", "Against the criteria"), ("difficulties", "What went wrong"), ("flaws", "Flaws and shortcuts"), ("next", "With more time")]),
  ("materials", "Materials", "Code, models, data and videos", "Code, launch files, robot models, data sheets, data and videos for the UR7e control benchmark.", "Everything needed to look closer, and the open work we built on.", [("code", "Code"), ("models", "Robot models"), ("datasheets", "Data sheets"), ("media", "Videos and data"), ("reading", "Further reading")])]
 KCSS = '<link rel="stylesheet" href="assets/katex/katex.min.css">\n'
@@ -114,7 +133,7 @@ LOGO = '<svg viewBox="0 0 40 24" fill="none" aria-hidden="true"><path d="M20 12C
 ARROW = '<svg class="arr" viewBox="0 0 22 12" fill="none" aria-hidden="true"><path d="M0 6h19M14 1l6 5-6 5" stroke="currentColor" stroke-width="1.6"/></svg>'
 PINS = json.loads((DATA / "pins.json").read_text())
 PINS = "".join(f'<span class="pin" style="left:{100 * x:.1f}%;top:{100 * y:.1f}%" aria-hidden="true">{i + 1}</span>' for i, (x, y) in enumerate(PINS))
-SUB = {"%ARROW%": ARROW, "%PINS%": PINS, "%HWROWS%": hwrows(), "%BENCHTABLE%": bench_table(), "%HEAT%": heat(), "%SIMREAL%": sim_vs_robot()}
+SUB = {"%ARROW%": ARROW, "%PINS%": PINS, "%HWROWS%": hwrows(), "%BENCHTABLE%": bench_table(), "%HEAT%": heat(), "%SIMREAL%": sim_vs_robot(), "%NEWPATHS%": new_paths()}
 def tex(body):
     """Typeset \\(...\\) and $$...$$ with KaTeX at build time."""
     pat = re.compile(r"\$\$(.+?)\$\$|\\\((.+?)\\\)", re.S); found = [(m[0] or m[1], bool(m[0])) for m in pat.findall(body)]

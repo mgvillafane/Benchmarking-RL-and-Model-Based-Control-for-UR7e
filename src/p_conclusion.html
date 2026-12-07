@@ -40,9 +40,9 @@
   <ul class="rows">
     <li><h3>Slow and few robot runs</h3><p>Ten good runs on one path, at no more than 15&nbsp;% of the benchmark's full speed. The gap between controllers is large, but the sample is small.</p></li>
     <li><h3>No outside measurement</h3><p>Tool error on the arm is computed from the joint sensors. It shows how well each controller follows its command, not the arm's absolute accuracy.</p></li>
-    <li><h3>An approximate servo model</h3><p>The simulator's servo speed and delay were educated guesses. The step tests gave a 10&ndash;30&nbsp;ms response time, in line with the 20&nbsp;ms we assumed, but we have not fitted the delay.</p></li>
+    <li><h3>An approximate servo model</h3><p>We tuned and trained everything with an assumed servo: 20&nbsp;ms of lag and 4&nbsp;ms of delay. The step tests now suggest it is faster, but the logs, at one sample every 10&nbsp;ms, are too coarse to separate lag from delay.</p></li>
     <li><h3>Gains tuned at other rates</h3><p>MPC was tuned at 250&nbsp;Hz and ran at 100&nbsp;Hz on the arm. Re-tuned for 100&nbsp;Hz in simulation, it scored 0.30&nbsp;mm instead of 0.21.</p></li>
-    <li><h3>PPO trained in one place</h3><p>It sees absolute joint angles and trained around one pose, so we do not expect it to work elsewhere without more training.</p></li>
+    <li><h3>PPO trained in one place</h3><p>It sees absolute joint angles and trained on one path around one pose. <a href="results.html#pose">Moving that path</a> more than tripled its error in simulation.</p></li>
   </ul>
 </section>
 
@@ -52,7 +52,7 @@
     <li>Run residual PPO on the arm. It is the most promising learned option, and it has only been through a dry run there.</li>
     <li>Run faster, then try the near-singular task on the real robot.</li>
     <li>Measure the tool with an external tracker.</li>
-    <li>Fit the servo model to the step tests, and randomize the servo during training so PPO learns to handle it.</li>
+    <li>Repeat the step tests with faster logging to pin down the servo, then tune and train with the servo randomized.</li>
     <li>Train PPO over the whole workspace with relative inputs, so it is not tied to one pose.</li>
     <li>Compare torque control on hardware once the arm has PolyScope&nbsp;5.23.</li>
   </ul></div>
