@@ -1,0 +1,60 @@
+<section id="criteria">
+  <h2>Design criteria</h2>
+  <div class="prose"><p>The system had to do two things: run any controller on the same tracking task and score it, in simulation and on the arm. These are the criteria we held it to.</p></div>
+  <div class="tbl"><table>
+    <thead><tr><th>Criterion</th><th>What it means here</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Same interface</strong></td><td>Every controller sends joint velocities through the same servo. A second, simulation-only comparison uses joint torques.</td></tr>
+      <tr><td><strong>Same information</strong></td><td>The same joint reference and 0.2&nbsp;s look-ahead, the same sensor noise, and the nominal robot model only. No controller sees the true payload or friction.</td></tr>
+      <tr><td><strong>Same score</strong></td><td>One cost for everyone: squared tool error plus small effort and smoothness terms, with a penalty for breaking speed or acceleration limits.</td></tr>
+      <tr><td><strong>Same failure rule</strong></td><td>A joint error above 0.5&nbsp;rad, a runaway cost or an invalid state ends the run for any controller, and the run counts as failed.</td></tr>
+      <tr><td><strong>Properly tuned</strong></td><td>Optuna searches each model-based controller's gains until they stop improving, for three seeds.</td></tr>
+      <tr><td><strong>Tested on unseen robots</strong></td><td>Four randomized robots held out from tuning, plus a 2&nbsp;kg payload outside the training range.</td></tr>
+      <tr><td><strong>Safe on the real arm</strong></td><td>One safety layer around every controller, with speed and acceleration limits and automatic stops.</td></tr>
+    </tbody></table></div>
+</section>
+
+<section id="design">
+  <h2>The design we chose</h2>
+  <div class="prose"><p>One control loop with a single swappable part. The path, the limits, the servo and the scoring stay fixed; only the controller changes. The same controller objects run in the simulator and on the lab arm.</p></div>
+  <figure>
+    <div class="flow">
+      <div class="flow-row">
+        <div class="node"><b>Path</b><span>Tool path turned into joint angles by inverse kinematics</span></div>
+        %ARROW%
+        <div class="node hot"><b>Controller</b><span>PID, MPC, NMPC, PPO, SAC or residual RL</span></div>
+        %ARROW%
+        <div class="node"><b>Safety layer</b><span>Speed and acceleration limits, automatic stops</span></div>
+        %ARROW%
+        <div class="node"><b>Robot</b><span>UR7e velocity servo, or its MuJoCo model</span></div>
+      </div>
+      <div class="flow-back"><span>Measured joint angles and velocities<i class="m-only"> go back to the controller</i></span></div>
+    </div>
+    <figcaption>The loop on the arm. In simulation, the PID-type controllers sit behind an equivalent limiter, MPC enforces the limits itself, and plain PPO and SAC are penalized for breaking them.</figcaption>
+  </figure>
+
+  <div class="prose"><p>The <a href="./#controllers">introduction</a> explains how each controller computes its command.</p></div>
+</section>
+
+<section id="tradeoffs">
+  <h2>Choices and trade-offs</h2>
+  <ul class="rows">
+    <li><h3>Velocity commands, not torque</h3><p>The lab arms run PolyScope&nbsp;5.22, and direct torque control needs 5.23. Velocity is what we can run for real, but UR's inner servo then hides most of the arm's dynamics. We compare torque control in simulation only.</p></li>
+    <li><h3>Re-planning impossible references</h3><p>Near the singularity we first re-plan the joint path within speed and acceleration limits. That took MPC from 15.4 to 0.64&nbsp;mm. It costs an extra planning step before the run, and it did not help PPO: trained on the re-planned path, it got 1.80&nbsp;mm on the figure-8 instead of 1.38.</p></li>
+    <li><h3>PPO adjusts the reference</h3><p>Starting from the path's own velocity makes training short: one million steps, on a CPU. The price is that PPO is not learning motion from nothing. A separate policy that does is on the <a href="results.html#learning">results page</a>.</p></li>
+    <li><h3>A hand-made training reward</h3><p>PPO is scored on the shared cost but learns from a tracking reward, which cut its error from 6.58 to 1.38&nbsp;mm. The model-based tuner optimizes the real score directly, so this difference works against RL.</p></li>
+    <li><h3>Different decision rates</h3><p>MPC's tuner chose 250&nbsp;Hz; PPO decides at 50&nbsp;Hz. We re-tuned MPC at 50&nbsp;Hz to check: 0.45&nbsp;mm, still three times better than PPO. Running PPO faster made its figure-8 worse.</p></li>
+  </ul>
+</section>
+
+<section id="impact">
+  <h2>What this means for a real machine</h2>
+  <div class="prose">
+    <h3 style="margin-top:0">Robustness</h3>
+    <p>We changed one thing at a time without re-tuning: a slower servo, more delay, heavier links, extra payload. With 3&nbsp;kg of unexpected payload, MPC went from 0.23 to 0.49&nbsp;mm and PPO from 1.39 to 7.84&nbsp;mm. Predictive control has its own weak spot: with three times the expected delay, MPC rose to 3.19&nbsp;mm while PID + gravity stayed at 0.57. The <a href="results.html#robust">full table</a> shows no controller is best everywhere.</p>
+    <h3>Durability</h3>
+    <p>Jittery commands make noise and add wear to gearboxes. On the arm, MPC changed its command by about 1.3&nbsp;mrad/s per 10&nbsp;ms step, against 12&ndash;25 for PID + gravity and 20 for PPO, at the same speed. The PID runs buzzed audibly.</p>
+    <h3>Efficiency</h3>
+    <p>All three fit easily in the 10&nbsp;ms loop on the lab computer: 0.2&nbsp;ms per decision for PID, 0.6 for PPO and 1.9 for MPC. Setup cost differs more. Tuning a model-based controller took 700 to 10,000 seconds of simulated time per seed; training PPO took 20,000.</p>
+  </div>
+</section>

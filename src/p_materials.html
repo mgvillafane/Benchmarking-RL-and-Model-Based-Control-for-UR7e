@@ -1,0 +1,61 @@
+<section id="code">
+  <h2>Code and launch files</h2>
+  <ul class="links">
+    <li><a href="https://github.com/Ryan032174/eecs106a-fa26-final-project">Project repository</a><span>Simulator, controllers, training, results and the ROS&nbsp;2 package. Currently private to the course team; access on request.</span></li>
+    <li><a href="https://github.com/mgvillafane/Benchmarking-RL-and-Model-Based-Control-for-UR7e">Website repository</a><span>The source of this site, with the data behind its charts.</span></li>
+  </ul>
+  <div class="prose"><p>The launch file in <code>ros2/pid_gravity_control/launch/</code> starts one node with its configuration. Anything that could move the arm is off by default.</p></div>
+<pre><code><span class="c"># hardware.launch.py (excerpt)</span>
+names = {'dry_run': 'true', 'controller': 'PID+g', 'task': 'figure8', 'speed': '0.25'}
+args = [DeclareLaunchArgument(k, default_value=v) for k, v in names.items()]
+node = Node(
+    package='pid_gravity_control',
+    executable='hardware_node',
+    name='pid_gravity_hardware',
+    output='screen',
+    parameters=[config, {k: LaunchConfiguration(k) for k in names}],
+)</code></pre>
+</section>
+
+<section id="models">
+  <h2>Robot models</h2>
+  <div class="prose"><p>We designed no physical parts, so there is no CAD of our own. The robot models we used are open source.</p></div>
+  <ul class="links">
+    <li><a href="https://github.com/google-deepmind/mujoco_menagerie/tree/main/universal_robots_ur5e">UR5e model, MuJoCo Menagerie</a><span>Arm meshes and dynamics, converted from the ROS-Industrial URDF. UR lists the same kinematics for the UR5e and UR7e. BSD-3-Clause.</span></li>
+    <li><a href="https://github.com/cambel/robotiq/blob/noetic-devel/robotiq_description/urdf/robotiq_hand_e.urdf">Robotiq Hand-E URDF</a><span>Source of the gripper geometry in our simulator. BSD-2-Clause.</span></li>
+  </ul>
+</section>
+
+<section id="datasheets">
+  <h2>Data sheets</h2>
+  <ul class="links">
+    <li><a href="https://www.universal-robots.com/manuals/latest/en/datasheets/ur7e/">UR7e data sheet</a><span>Reach, payload and joint limits.</span></li>
+    <li><a href="https://www.universal-robots.com/articles/ur/application-installation/dh-parameters-for-calculations-of-kinematics-and-dynamics/">UR kinematic and dynamic parameters</a><span>Link lengths, masses and centres of mass.</span></li>
+    <li><a href="https://www.universal-robots.com/articles/ur/robot-care-maintenance/max-joint-torques/">UR maximum joint torques</a><span>150&nbsp;N&middot;m for the base, shoulder and elbow, 28&nbsp;N&middot;m for the wrist.</span></li>
+    <li><a href="https://robotiq.com/products/hand-e-adaptive-robot-gripper">Robotiq Hand-E</a><span>Product page and manuals for the gripper.</span></li>
+  </ul>
+</section>
+
+<section id="media">
+  <h2>Videos and data</h2>
+  <ul class="links">
+    <li><a href="assets/media/hardware_replay.mp4">Robot runs, replayed</a><span>MPC, PID + gravity and PPO on the lab arm, from the logged joint angles.</span></li>
+    <li><a href="assets/media/wrist_feasible.mp4">One controller, two references</a><span>Simulated MPC near the wrist singularity.</span></li>
+    <li><a href="assets/media/ppo_figure8.mp4">PPO learning the figure-8</a><span>From untrained to one million steps.</span></li>
+    <li><a href="assets/media/ppo_circle.mp4">PPO learning a circle from scratch</a><span>The network produces the whole command.</span></li>
+    <li><a href="assets/media/tuck_vs_home.mp4">The figure-8 in two places</a><span>Simulated MPC around the resting pose and the start pose.</span></li>
+    <li><a href="assets/data/robot_runs.csv">Robot runs (CSV)</a><span>Every live run from Dec&nbsp;3 and the evening of Dec&nbsp;4: error, peak, tilt, loop timing.</span></li>
+    <li><a href="assets/data/robot_paths.csv">Robot paths (CSV)</a><span>Target and measured tool positions for the three runs on the home page.</span></li>
+    <li><a href="assets/data/benchmark.csv">Simulation benchmark (CSV)</a><span>The numbers behind the benchmark chart.</span></li>
+  </ul>
+</section>
+
+<section id="reading">
+  <h2>Further reading</h2>
+  <ul class="links">
+    <li><a href="https://arxiv.org/abs/2506.17832">Leveling the Playing Field</a><span>Kunapuli, Welde, Jayaraman and Kumar, RSS 2025. The source of our fairness rules.</span></li>
+    <li><a href="https://arxiv.org/abs/2310.10943">Reaching the Limit in Autonomous Racing</a><span>Song et al., Science Robotics. Optimal control against reinforcement learning on a racing drone.</span></li>
+    <li><a href="https://arxiv.org/abs/1809.07731">Benchmarking Reinforcement Learning Algorithms on Real-World Robots</a><span>Mahmood et al. Scripted controllers beat RL where a good script was easy to write.</span></li>
+    <li><a href="https://arxiv.org/abs/2312.03673">On the Role of the Action Space in Robot Manipulation Learning</a><span>Aljalbout et al. Part of why our policies act on velocity.</span></li>
+  </ul>
+</section>

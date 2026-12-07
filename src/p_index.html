@@ -1,0 +1,170 @@
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <p class="eyebrow">UC Berkeley, EECS 106A/206A, Fall 2026</p>
+      <h1>Can a <span class="c-learned">learned</span> controller beat a <span class="c-model">well-tuned</span> one?</h1>
+      <p class="lead">We gave reinforcement learning and model-based control the same robot arm, the same path, the same limits and the same score. On our lab's UR7e, model predictive control followed the path to 0.10&ndash;0.16&nbsp;mm RMS. PPO, the learned controller we ran on the arm, managed 1.6&ndash;1.9&nbsp;mm.</p>
+      <div class="btns"><a class="btn" href="results.html">See the results</a><a class="btn alt" href="results.html#robot">Watch the robot runs</a></div>
+    </div>
+    <video class="hero-vid" autoplay muted loop playsinline poster="assets/media/hero.jpg" width="960" height="880" aria-label="Simulated UR7e arm tracing a figure-8 with its gripper">
+      <source src="assets/media/hero.mp4" type="video/mp4">
+    </video>
+  </div>
+</section>
+<div class="spec"><div class="wrap"><dl>
+  <div><dt>Robot</dt><dd>UR7e arm, Robotiq Hand-E gripper</dd></div>
+  <div><dt>Interface</dt><dd>Joint-velocity commands at 100&nbsp;Hz</dd></div>
+  <div><dt>Model-based</dt><dd>PID, MPC, nonlinear MPC</dd></div>
+  <div><dt>Learned</dt><dd>PPO, SAC, residual RL</dd></div>
+</dl></div></div>
+
+<section class="band">
+  <div class="wrap">
+    <div class="head">
+      <h2>What the real arm drew</h2>
+      <p class="lead">At true scale all three controllers look perfect. Magnify the error and they separate: MPC stays on the line, PID jitters around it, and PPO draws a slightly different figure.</p>
+    </div>
+    <figure>
+      <div class="trace" data-trace>
+        <div class="trace-bar">
+          <label>Magnify the error <input type="range" min="1" max="25" step="0.5" value="1" aria-label="Error magnification"><output>1&times;</output></label>
+          <button class="trace-play" type="button">Play</button>
+        </div>
+        <div class="trace-grid"></div>
+      </div>
+      <figcaption>Tool path on the lab UR7e, Dec&nbsp;4, 2026: figure-8 at 0.1&times; speed, the last run of each controller, seen from in front of the arm. Grey is the target. The path is computed from the arm's own joint sensors, not from an external camera. RMS and peak are 3-D errors.</figcaption>
+      <noscript><p class="cap">RMS error: MPC 0.10 mm, PID + gravity 0.22 mm, PPO 1.87 mm.</p></noscript>
+    </figure>
+  </div>
+</section>
+
+<section class="band soft" id="goal">
+  <div class="wrap split">
+    <div><p class="eyebrow">The goal</p><h2 style="margin-top:12px">One benchmark that is fair to both sides</h2></div>
+    <div class="prose">
+      <p>Our goal was to find out which kind of controller tracks a path more accurately on an industrial arm, and to make the comparison fair enough to trust.</p>
+      <p>We built a single simulator and scoring system for the UR7e. Every controller, from a simple PID to a neural network, plugs into the same slot. Each one is tuned or trained on robots drawn from the same randomized family, then tested on robots it has never seen. Then we took three of them to the real arm: MPC, PID with gravity compensation, and PPO.</p>
+      <p>The rules follow <a href="https://arxiv.org/abs/2506.17832">Leveling the Playing Field</a> (Kunapuli et al., RSS 2025), which made the same kind of comparison for quadrotors.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="controllers">
+  <div class="wrap">
+    <div class="head"><p class="eyebrow">The algorithms</p><h2>How each controller works</h2>
+      <p class="lead">Every controller answers the same question many times a second. The path says each joint should be at angle \(q_r\) and moving at \(\dot q_r\). The sensors say it is at \(q\), moving at \(\dot q\). What velocity \(u\) should we command?</p></div>
+
+    <div class="alg">
+      <div><h3><span class="key model"></span>PID with feedforward</h3>
+        <p>Command the velocity the path asks for, then correct what is left. \(K_p\) reacts to the error now, \(K_i\) removes a steady offset such as a payload, and \(K_d\) damps.</p>
+        <p>The arm responds late. A second version looks ahead by the arm's delay \(T_d\) and adds the acceleration needed to cancel its lag \(1/\omega_v\).</p></div>
+      <div>
+        <div class="math">$$u=u_{\text{ff}}+K_p\,e+K_i\!\int\! e\,dt+K_d\,\dot e,\qquad e=q_r-q$$</div>
+        <div class="math">$$u_{\text{ff}}=\dot q_r(t)\quad\text{or}\quad u_{\text{ff}}=\dot q_r(t+T_d)+\tfrac{1}{\omega_v}\,\ddot q_r(t+T_d)$$</div>
+        <dl class="where"><div><dt>\(u_{\text{ff}}\)</dt><dd>feedforward: the simple and the model-based version</dd></div><div><dt>\(T_d,\,1/\omega_v\)</dt><dd>4 ms and 20 ms in our model of the arm</dd></div></dl>
+      </div>
+    </div>
+
+    <div class="alg">
+      <div><h3><span class="key model"></span>Model predictive control (MPC)</h3>
+        <p>Predict the arm over a short horizon and find the whole sequence of commands that tracks best within the speed and acceleration limits. Send only the first command, then solve again with fresh measurements.</p>
+        <p>If the arm moves differently than predicted, something is missing from the model. MPC absorbs it in an offset \(\delta\), which is how it copes with a payload nobody told it about.</p></div>
+      <div>
+        <div class="math">$$\begin{aligned}\min_{u_0,\dots,u_{N-1}}\ &\sum_{k=1}^{N}\|q_k-q_{r,k}\|^2+w_v\|v_k-\dot q_{r,k}\|^2+w_u\|u_{k-1}-u_{k-2}\|^2\\[2pt]\text{s.t.}\ \ &\dot q=v,\quad \dot v=\omega_v(u+\delta-v),\quad |u|\le \dot q_{\max},\quad |\dot v|\le a_{\max}\end{aligned}$$</div>
+        <div class="math">$$\delta\leftarrow\delta+\gamma\,\frac{v_{\text{measured}}-v_{\text{predicted}}}{b}$$</div>
+        <dl class="where"><div><dt>\(v\)</dt><dd>predicted joint velocity</dd></div><div><dt>\(w_v,w_u\)</dt><dd>weights on velocity error and on abrupt commands</dd></div><div><dt>\(\gamma\)</dt><dd>how fast to trust new evidence, 0 to 1</dd></div><div><dt>\(b\)</dt><dd>effect of a command on velocity in one step</dd></div></dl>
+      </div>
+    </div>
+
+    <div class="alg">
+      <div><h3><span class="key model"></span>Nonlinear MPC</h3>
+        <p>The same prediction and limits, but the cost is the error of the tool, not of the joints. The controller can then choose which joints to move, which helps near a singularity.</p></div>
+      <div>
+        <div class="math">$$\begin{aligned}\min_{u_0,\dots,u_{N-1}}\ \sum_{k=1}^{N}\ &\|p(q_k)-p_{r,k}\|^2+w_R\|e_R(q_k)\|^2\\[-6pt]&+w_v\|v_k-\dot q_{r,k}\|^2+w_u\|u_{k-1}-u_{k-2}\|^2\end{aligned}$$</div>
+        <dl class="where"><div><dt>\(p(q)\)</dt><dd>tool position from the joint angles</dd></div><div><dt>\(e_R\)</dt><dd>tool orientation error</dd></div></dl>
+      </div>
+    </div>
+
+    <div class="alg">
+      <div><h3><span class="key learned"></span>PPO</h3>
+        <p>A neural network \(\pi_\theta\) reads 90 numbers \(o\): the errors, the joint state, the next 0.2&nbsp;s of the path and its own last action. It shifts each joint's velocity by up to 0.5&nbsp;rad/s, 50 times a second.</p>
+        <p>It learns by trial and error. Actions that did better than expected become more likely, and the clip keeps each update from changing the policy too much.</p></div>
+      <div>
+        <div class="math">$$u=\dot q_r+0.5\,\pi_\theta(o)$$</div>
+        <div class="math">$$\max_\theta\ \mathbb E\Big[\min\big(\rho\,\hat A,\ \operatorname{clip}(\rho,\,1-\epsilon,\,1+\epsilon)\,\hat A\big)\Big],\qquad \rho=\frac{\pi_\theta(a\mid o)}{\pi_{\text{old}}(a\mid o)}$$</div>
+        <dl class="where"><div><dt>\(\hat A\)</dt><dd>how much better an action was than average</dd></div><div><dt>\(\rho\)</dt><dd>how much more likely the new policy makes it</dd></div><div><dt>\(\epsilon\)</dt><dd>0.2, the size of the clip</dd></div></dl>
+      </div>
+    </div>
+
+    <div class="alg">
+      <div><h3><span class="key learned"></span>SAC</h3>
+        <p>The same inputs and outputs, trained another way. SAC maximizes reward and randomness together, so it keeps exploring, and it learns from stored experience instead of throwing it away.</p>
+        <p>Two critics \(Q_1,Q_2\) estimate future reward. Trusting the lower one guards against over-optimism.</p></div>
+      <div>
+        <div class="math">$$\max_\pi\ \mathbb E\Big[\sum_t\gamma^t\big(r_t+\alpha\,\mathcal H(\pi(\cdot\mid o_t))\big)\Big]$$</div>
+        <div class="math">$$Q_i(o,a)\ \to\ r+\gamma\Big(\min_{j=1,2}Q_j(o',a')-\alpha\log\pi(a'\mid o')\Big)$$</div>
+        <dl class="where"><div><dt>\(r\)</dt><dd>reward for staying on the path smoothly</dd></div><div><dt>\(\mathcal H\)</dt><dd>entropy, a measure of randomness</dd></div><div><dt>\(\alpha\)</dt><dd>weight on randomness, set automatically</dd></div><div><dt>\(\gamma\)</dt><dd>0.98, the value of later reward</dd></div></dl>
+      </div>
+    </div>
+
+    <div class="alg">
+      <div><h3><span class="key hybrid"></span>Residual PPO and residual SAC</h3>
+        <p>Keep the model-based PID and let the network add a small correction, at most 0.05&nbsp;rad/s per joint. With no correction the arm still tracks, so learning starts from a controller that works.</p></div>
+      <div>
+        <div class="math">$$u=\Pi\big(u_{\text{PID}}+0.05\,\pi_\theta(o)\big)$$</div>
+        <dl class="where"><div><dt>\(u_{\text{PID}}\)</dt><dd>PID with the model-based feedforward above</dd></div><div><dt>\(\Pi\)</dt><dd>keeps the sum within the speed and acceleration limits</dd></div></dl>
+      </div>
+    </div>
+
+    <div class="alg">
+      <div><h3>One score for all of them</h3>
+        <p>Mostly the squared distance between the tool and its target, plus small terms for effort and jerky torque, and a large penalty for each joint limit broken. We tune gains and choose trained networks with the same \(\mathcal J\).</p></div>
+      <div>
+        <div class="math">$$\begin{aligned}\mathcal J&=\frac{10^4}{N}\sum_{k=1}^{N}c_k+1000\,n\\c_k&=\|p_k-p_{r,k}\|^2+(L\,\phi_k)^2+w_\tau\|\tau_k\|^2+w_\Delta\|\tau_k-\tau_{k-1}\|^2\end{aligned}$$</div>
+        <dl class="where"><div><dt>\(\phi\)</dt><dd>tool orientation error; counted on the wrist task only</dd></div><div><dt>\(L\)</dt><dd>0.1 m, so 1&deg; counts like 1.75 mm</dd></div><div><dt>\(\tau\)</dt><dd>joint torque</dd></div><div><dt>\(n\)</dt><dd>joint limits broken, counted every 20 ms</dd></div></dl>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band soft" id="why">
+  <div class="wrap">
+    <div class="head"><p class="eyebrow">Why it is interesting</p><h2>An unfair comparison is easy to make</h2>
+      <p class="lead">A learned controller can win because the classical one was barely tuned, or lose because its reward was badly scaled. We ran into both kinds of mistake ourselves. To get an answer we could trust, we had to solve five problems.</p></div>
+    <ul class="rows">
+      <li><h3>Fairness</h3><p>Each side needs the same commands, sensors, limits, objective and test robots, and enough tuning that neither is a straw man.</p></li>
+      <li><h3>Paths the joints cannot follow</h3><p>Near a wrist singularity, a gentle tool motion asks the joints for 1.7 times their top speed. A controller has to know what to give up.</p></li>
+      <li><h3>Teaching by reward</h3><p>The score we care about makes a poor teacher. Trained on it directly, PPO learned only to avoid failing.</p></li>
+      <li><h3>From simulation to the arm</h3><p>The real arm has delay, friction and unknown payload, and it accepts only velocity commands.</p></li>
+      <li><h3>Failing safely</h3><p>Untested code drives a real robot next to people, so every run needs limits that do not depend on the controller behaving well.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="band" id="uses">
+  <div class="wrap split">
+    <div><p class="eyebrow">Where it is useful</p><h2 style="margin-top:12px">Any job where the tool must stay on a line</h2></div>
+    <div class="prose">
+      <p>Welding, gluing and sealing, polishing, laser cutting and surface inspection all come down to moving a tool along a path while the load, the wear and the speed change. A millimetre of drift can be a bad weld.</p>
+      <p>Teams building these systems now have to choose between a controller they can analyse and one they can train. Our results say where each one pays off, and the benchmark can be reused to test the next candidate under the same rules.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band soft" id="found">
+  <div class="wrap">
+    <div class="head"><p class="eyebrow">What we found</p><h2>Model-based control won. Learning helped most as an add-on</h2></div>
+    <div class="versus" role="table" aria-label="MPC and PPO tracking error">
+      <div class="vh-row" role="columnheader">RMS tracking error</div><div class="vh-row" role="columnheader"><span class="key model"></span>MPC</div><div class="vh-row" role="columnheader"><span class="key learned"></span>PPO</div>
+      <div class="what">Real arm<small>Figure-8 at 0.1&times; speed, mean of two runs</small></div><div class="big">0.13<small>mm</small></div><div class="big">1.88<small>mm</small></div>
+      <div class="what">Simulation, full speed<small>Figure-8, robots not seen in tuning</small></div><div class="big">0.21<small>mm</small></div><div class="big">1.38<small>mm</small></div>
+      <div class="what">Simulation, hard task<small>Near-singular wrist sweep at full speed</small></div><div class="big">0.64<small>mm</small></div><div class="big">Failed</div>
+    </div>
+    <p class="cap">MPC tracks a re-planned, feasible joint reference. PPO uses the tracking reward. Simulation values are medians over three seeds. MPC decides more often than PPO; at PPO's 50&nbsp;Hz it still reaches 0.45&nbsp;mm on the figure-8.</p>
+    <div class="next" style="margin-top:56px">
+      <a href="design.html"><b>Design</b><span>The rules of the comparison, the controllers, and what each choice cost.</span></a>
+      <a href="implementation.html"><b>Implementation</b><span>The arm, the software, and what happens in one run from start to stop.</span></a>
+      <a href="results.html"><b>Results</b><span>Robot runs, the full benchmark, and what breaks each controller.</span></a>
+    </div>
+  </div>
+</section>

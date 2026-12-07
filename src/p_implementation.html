@@ -1,0 +1,106 @@
+<section id="hardware">
+  <h2>Hardware</h2>
+  <div class="prose"><p>We used a UR7e arm in the Berkeley robotics teaching lab with its Robotiq Hand-E gripper. We did not design or build any hardware; the work is in the software and in running it safely on a shared industrial arm.</p></div>
+  <figure class="arm">
+    <div class="arm-img"><img src="assets/media/arm.jpg" width="1400" height="1480" alt="Rendered UR7e arm with a Hand-E gripper above a blue figure-8 path, with numbered parts">%PINS%</div>
+    <ol>
+      <li><b>Base and shoulder.</b> Two joints, up to 150&nbsp;N&middot;m each.</li>
+      <li><b>Elbow.</b> The third 150&nbsp;N&middot;m joint.</li>
+      <li><b>Wrist.</b> Three joints, up to 28&nbsp;N&middot;m each. They become near-singular in the hard task.</li>
+      <li><b>Hand-E gripper.</b> Not used to grasp here. It is the load the arm carries on every run.</li>
+      <li><b>Tool point.</b> Between the fingertips, 13.5&nbsp;cm from the flange. All errors are measured here.</li>
+      <li><b>Target path.</b> A figure-8, 30&nbsp;cm wide and 16&nbsp;cm tall.</li>
+    </ol>
+    <figcaption style="grid-column:1/-1">Render of the model used in the simulator.</figcaption>
+  </figure>
+</section>
+
+<section id="parts">
+  <h2>Parts</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>Part</th><th>What matters here</th><th>Role</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Universal Robots UR7e</strong></td><td>6 joints, 850&nbsp;mm reach, 7.5&nbsp;kg payload, 180&deg;/s joint speed limit, PolyScope&nbsp;5.22</td><td>The robot under test</td></tr>
+      <tr><td><strong>Robotiq Hand-E</strong></td><td>Parallel gripper, 1.07&nbsp;kg with its coupling</td><td>Tool and payload</td></tr>
+      <tr><td><strong>Teach pendant and E-stop</strong></td><td>Speed slider, emergency stop</td><td>A partner keeps a hand on the E-stop in every run</td></tr>
+      <tr><td><strong>Lab workstation</strong></td><td>ROS&nbsp;2 Humble in a container</td><td>Runs the controllers; no GPU needed</td></tr>
+      <tr><td><strong>Joint encoders</strong></td><td>Published at 500&nbsp;Hz. We measured 1.5&times;10<sup>&minus;5</sup>&nbsp;rad of noise at rest</td><td>The only sensors the controllers use</td></tr>
+    </tbody></table></div>
+</section>
+
+<section id="software">
+  <h2>Software</h2>
+  <div class="prose"><p>A controller goes through four stages, and the same Python object is used in all of them.</p></div>
+  <div class="flow steps">
+    <div class="flow-row">
+      <div class="node"><b>1. Tune or train</b><span>Optuna for gains, PPO and SAC for policies, on randomized simulated robots</span></div>
+      %ARROW%
+      <div class="node"><b>2. Evaluate</b><span>Held-out robots, extra payload, robustness sweep</span></div>
+      %ARROW%
+      <div class="node"><b>3. Rehearse</b><span>The hardware node's own code, run against the simulator</span></div>
+      %ARROW%
+      <div class="node hot"><b>4. Run on the arm</b><span>ROS&nbsp;2 node at 100&nbsp;Hz, scored with the same metrics</span></div>
+    </div>
+  </div>
+
+  <h3>The simulator</h3>
+  <div class="prose">
+    <p>MuJoCo integrates the arm at 1&nbsp;kHz, and commands stream at 500&nbsp;Hz as on the real robot. The velocity servo is modelled as a first-order response with a 4&nbsp;ms delay and an acceleration limit. Each simulated robot gets its own gripper mass, friction and hidden payload of up to 1.5&nbsp;kg.</p>
+    <p>UR publishes the same kinematics for the UR5e and UR7e, so we start from the open <a href="https://github.com/google-deepmind/mujoco_menagerie/tree/main/universal_robots_ur5e">MuJoCo Menagerie UR5e</a> model and mount a <a href="https://github.com/cambel/robotiq">Hand-E</a> on it. We checked it two ways: its tool position is within 1.7&nbsp;mm of the course's UR7e URDF, and within 0.58&nbsp;mm and 0.18&deg; of the poses the lab arm reported.</p>
+  </div>
+
+  <h3>The code</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Module</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>ur7e_bench/model.py</code>, <code>env.py</code></td><td>Builds the arm and gripper model; runs any controller on it in velocity or torque mode</td></tr>
+      <tr><td><code>references.py</code></td><td>Tool paths, inverse kinematics, and the planner that makes a joint path feasible</td></tr>
+      <tr><td><code>controllers/</code></td><td>PID variants, MPC, NMPC, computed torque, trained policies, and the shared limiter</td></tr>
+      <tr><td><code>randomization.py</code>, <code>metrics.py</code></td><td>One definition of the random robots and one of the score, used by tuning, training and testing</td></tr>
+      <tr><td><code>ppo/</code>, <code>sac/</code>, <code>residual_ppo/</code></td><td>Training, checkpoint selection and evaluation of the learned controllers</td></tr>
+      <tr><td><code>ros2/pid_gravity_control</code></td><td>The ROS&nbsp;2 package that runs any of them on the arm</td></tr>
+    </tbody></table></div>
+
+  <h3>The ROS 2 node</h3>
+  <div class="prose">
+    <p>The node subscribes to <code>/joint_states</code>, puts the joints in the right order, asks the controller for a command, passes it through the safety layer, and publishes joint velocities to <code>/forward_velocity_controller/commands</code>. Trained policies are exported to plain NumPy, so the lab computer does not need PyTorch.</p>
+    <p>The launch file starts the node with its configuration and exposes four arguments: the controller, the task, the speed, and <code>dry_run</code>. Dry run is on by default: it computes and logs everything but sends nothing to the arm.</p>
+  </div>
+<pre><code><span class="c"># terminal 1: connect to the arm (course driver)</span>
+ros2 run ur7e_utils enable_comms
+
+<span class="c"># terminal 2: safe default, PID + gravity on the figure-8, nothing is sent</span>
+ros2 launch pid_gravity_control hardware.launch.py
+
+<span class="c"># a benchmark run on the arm: tuned MPC, figure-8 at 0.1x, 100 Hz</span>
+ros2 run pid_gravity_control hardware_node --ros-args \
+  -p controller:="MPC (feasible ref)" -p task:=figure8 -p speed:=0.1 \
+  -p rate_hz:=100.0 -p gains_file:=$UR7E_BENCH_ROOT/results/tuned_gains_velocity_dr.json \
+  -p dry_run:=false</code></pre>
+
+  <h3>The safety layer</h3>
+  <div class="prose"><p>It is the same for every controller, and it does not trust any of them.</p></div>
+  <div class="tbl"><table>
+    <thead><tr><th>Check</th><th>Limit</th><th>What happens</th></tr></thead>
+    <tbody>
+      <tr><td>Joint speed command</td><td>1&nbsp;rad/s</td><td>All joints scaled down together, keeping the direction</td></tr>
+      <tr><td>Change in command</td><td>3&nbsp;rad/s&sup2;</td><td>Rate-limited per joint</td></tr>
+      <tr><td>Joint tracking error</td><td>0.15&nbsp;rad</td><td>Stop</td></tr>
+      <tr><td>Age of the joint reading</td><td>100&nbsp;ms</td><td>Stop</td></tr>
+      <tr><td>Late control loop, invalid number</td><td>Repeatedly late, or any</td><td>Stop</td></tr>
+      <tr><td>Stalled program</td><td>50&nbsp;ms without a command</td><td>A watchdog thread sends zeros</td></tr>
+    </tbody></table></div>
+</section>
+
+<section id="run">
+  <h2>One run, step by step</h2>
+  <ol class="walk">
+    <li><b>Rehearse</b><p>The exact run is simulated first, through the node's own code. This gives a predicted error to compare with.</p></li>
+    <li><b>Dry run</b><p>The node runs on the lab computer with the arm connected but sends nothing. We check that the loop holds 10&nbsp;ms.</p></li>
+    <li><b>Move to the start</b><p>With staff approval and a partner on the E-stop, the arm goes from its resting pose to the start in three separate moves. The node refuses to run if any joint is more than 0.3&nbsp;rad from the start.</p></li>
+    <li><b>Switch controllers</b><p>ROS&nbsp;2 control hands the arm from the trajectory controller to the forward velocity controller.</p></li>
+    <li><b>Track</b><p>Every 10&nbsp;ms: read the joints, compute a command, apply the limits, send it, log everything. On Dec&nbsp;4 the loop's median period was 10.0&nbsp;ms, and 99&nbsp;% of steps took under 10.4&nbsp;ms.</p></li>
+    <li><b>Stop</b><p>The arm holds the end point for a second, then the node sends zeros and hands control back. The same sequence runs after Ctrl-C, a closed terminal or any failed check.</p></li>
+    <li><b>Score</b><p>The logged joint angles go through the same metrics as the simulation, so the two can be compared directly with the rehearsal.</p></li>
+  </ol>
+</section>

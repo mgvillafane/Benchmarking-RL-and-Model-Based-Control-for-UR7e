@@ -1,0 +1,85 @@
+<section id="robot">
+  <h2>On the real arm</h2>
+  <div class="prose"><p>On the evening of Dec&nbsp;4 we ran MPC, PID + gravity and PPO on the lab UR7e. All ten runs finished the figure-8 without a safety stop. MPC had the smallest error every time, and PPO's was more than ten times larger.</p></div>
+  <figure>
+    <div class="media"><video controls muted playsinline preload="none" poster="assets/media/hardware_replay.jpg" width="1920" height="700"><source src="assets/media/hardware_replay.mp4" type="video/mp4"></video></div>
+    <figcaption><b>The robot runs, replayed.</b> The joint angles logged on the arm, played back on the 3-D model at twice the speed. The coloured path exaggerates the tracking error 20 times.</figcaption>
+  </figure>
+  <div class="tbl"><table>
+    <thead><tr><th>Controller</th><th class="n">Speed</th><th class="n">Runs</th><th class="n">RMS error (mm)</th><th class="n">Peak (mm)</th><th class="n">Tool tilt, RMS (deg)</th></tr></thead>
+    <tbody>%HWROWS%</tbody></table></div>
+  <p class="cap">Every run of that session is listed. Speed is relative to the benchmark's full speed; the arm was limited to 40&ndash;60&nbsp;% on the pendant. PID + gravity used a quarter of its tuned integral gain (see <a href="conclusion.html#difficulties">what went wrong</a>). Errors come from the joint sensors through the robot model.</p>
+  <div class="prose" style="margin-top:28px"><p>Rehearsals predicted these numbers well for the model-based controllers. With the pendant slider included, the simulator gave 0.20&nbsp;mm for MPC at 0.15&times;, and the arm measured 0.14 and 0.16.</p></div>
+</section>
+
+<section id="benchmark">
+  <h2>The full benchmark</h2>
+  <div class="prose"><p>In simulation we could run every controller at full speed, with more load, and on a much harder task. Change the settings to see how the ranking moves.</p></div>
+  <div class="chart" data-bench>
+    <div class="chart-head"><h3 data-bench-title>Figure-8 at 1&times; speed, held-out robots</h3><div class="legend"><span><span class="key model"></span>Model-based</span><span><span class="key learned"></span>Learned</span><span><span class="key hybrid"></span>Learned on top of a model</span></div></div>
+    <form class="controls" onsubmit="return false">
+      <fieldset class="seg"><legend>Task</legend><div><label><input type="radio" name="task" value="figure8" checked><span>Figure-8</span></label><label><input type="radio" name="task" value="wrist"><span>Near-singular wrist</span></label></div></fieldset>
+      <fieldset class="seg"><legend>Load</legend><div><label><input type="radio" name="load" value="held" checked><span>As trained</span></label><label><input type="radio" name="load" value="ood"><span>+2 kg</span></label></div></fieldset>
+      <fieldset class="seg"><legend>Speed</legend><div><label><input type="radio" name="speed" value="0"><span>0.25&times;</span></label><label><input type="radio" name="speed" value="1"><span>0.5&times;</span></label><label><input type="radio" name="speed" value="2"><span>0.75&times;</span></label><label><input type="radio" name="speed" value="3" checked><span>1&times;</span></label></div></fieldset>
+    </form>
+    <div class="dots"></div>
+    <p class="cap">RMS tool-position error in mm, on a log scale. Median over three seeds. &ldquo;Failed&rdquo; means at least one test run broke the failure rule. PID and MPC track the feasible joint reference. NMPC, PPO and SAC track the original one.</p>
+    <details class="data"><summary>Show the numbers as a table</summary>%BENCHTABLE%</details>
+  </div>
+  <div class="prose">
+    <ul>
+      <li><strong>MPC leads the figure-8 and ties with NMPC on the wrist task.</strong> At full speed they reach 0.64 and 0.62&nbsp;mm near the singularity.</li>
+      <li><strong>The best plain PPO is about six times behind MPC</strong> on the figure-8, and it fails the wrist task at full speed because it chases a joint path that is too fast to follow.</li>
+      <li><strong>Residual PPO improves the controller it sits on</strong> by 5&ndash;13&nbsp;% on the figure-8, but adds error on the slow wrist runs, where that controller was already accurate.</li>
+      <li><strong>On torque control, simulated only, the order is the same:</strong> MPC 0.22&nbsp;mm, the PID and computed-torque controllers 0.53&ndash;0.56, and the two PPO versions 1.23 and 2.57.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="setup-matters">
+  <h2>Setup matters as much as the algorithm</h2>
+  <div class="prose"><p>The same MPC can look terrible or excellent depending on what it is asked to follow. Near the singularity, the raw joint path needs 1.7 times the speed limit. Give MPC a path the joints can follow, and the error drops from 15.4 to 0.64&nbsp;mm.</p></div>
+  <figure>
+    <div class="media"><video controls muted playsinline preload="none" poster="assets/media/wrist_feasible.jpg" width="1600" height="700"><source src="assets/media/wrist_feasible.mp4" type="video/mp4"></video></div>
+    <figcaption><b>Same controller, two references.</b> Simulated wrist sweep at full speed, shown four times slower and at true scale.</figcaption>
+  </figure>
+  <div class="tbl"><table>
+    <thead><tr><th>Mistake we made or tested</th><th>Before</th><th>After fixing it</th></tr></thead>
+    <tbody>
+      <tr><td>Joint path faster than the arm can move</td><td>MPC 15.4&nbsp;mm</td><td>0.64&nbsp;mm on a feasible path</td></tr>
+      <tr><td>PID-type controllers without limits built in</td><td>20&ndash;80&nbsp;mm</td><td>0.2&ndash;4.4&nbsp;mm with the shared limiter</td></tr>
+      <tr><td>Guessed sensor noise, about seven times too high</td><td>PID unstable with +2&nbsp;kg on two of three seeds</td><td>Stable with the noise measured on the arm</td></tr>
+      <tr><td>Badly scaled reward</td><td>PPO 114&nbsp;mm, not learning</td><td>4&ndash;6.6&nbsp;mm with a rescaled one</td></tr>
+      <tr><td>Reward on tool position only</td><td>PPO 6.58&nbsp;mm, joints drift</td><td>1.38&nbsp;mm when joints and velocities count too</td></tr>
+    </tbody></table></div>
+</section>
+
+<section id="robust">
+  <h2>What breaks each controller</h2>
+  <div class="prose"><p>We changed one property of the robot at a time, with no re-tuning or re-training. Darker cells mean more error.</p></div>
+  <div class="tbl heat">%HEAT%</div>
+  <p class="cap">RMS error in mm on the figure-8 at full speed, velocity interface, three held-out robots and three seeds. The learned controllers only run at the rate they were trained for. &ldquo;Improved&rdquo; PID + model feedforward adds anti-windup, which removed all its failures.</p>
+</section>
+
+<section id="learning">
+  <h2>Watching PPO learn</h2>
+  <div class="duo">
+    <figure>
+      <div class="media"><video controls muted playsinline preload="none" poster="assets/media/ppo_figure8.jpg"><source src="assets/media/ppo_figure8.mp4" type="video/mp4"></video></div>
+      <figcaption><b>Figure-8, starting from the reference velocity.</b> The untrained policy already moves, because the path's own velocity is in the command. One million steps take the error from 18.6 to 1.4&nbsp;mm.</figcaption>
+    </figure>
+    <figure>
+      <div class="media"><video controls muted playsinline preload="none" poster="assets/media/ppo_circle.jpg"><source src="assets/media/ppo_circle.mp4" type="video/mp4"></video></div>
+      <figcaption><b>Circle, from scratch.</b> Here the network produces the whole command with no help. It starts 63&nbsp;mm off and ends near 1&nbsp;mm. This earlier experiment is not part of the benchmark ranking.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="pose">
+  <h2>Moving the task somewhere new</h2>
+  <div class="prose"><p>We moved the same figure-8 to the other side of the base, around the arm's resting pose. In simulation MPC and PID did not notice: 0.19 and 0.21&nbsp;mm. Residual PPO kept working too, at 0.10&nbsp;mm. The plain PPO network we had for this test is not the one that ran on the arm, and the safety layer stopped it at both poses, so it says nothing about moving the task. We have not run this on the real arm.</p></div>
+  <figure>
+    <div class="media"><video controls muted playsinline preload="none" poster="assets/media/tuck_vs_home.jpg"><source src="assets/media/tuck_vs_home.mp4" type="video/mp4"></video></div>
+    <figcaption><b>One controller, two places.</b> Simulated MPC drawing the figure-8 around the resting pose (left) and the original start pose (right), at 0.25&times; speed.</figcaption>
+  </figure>
+</section>

@@ -1,0 +1,6 @@
+{
+  "name": "ur7e-benchmark-site",
+  "private": true,
+  "description": "Build dependency for the project website (equations are typeset at build time).",
+  "dependencies": { "katex": "0.16.47" }
+}
