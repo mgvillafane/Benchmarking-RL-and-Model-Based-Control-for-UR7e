@@ -100,6 +100,22 @@ def new_paths(speed="1.0"):
         print("new paths", lab, [None if x is None else round(x, 3) for x in v])
     return h + "</tbody></table>"
 
+# ---------- residual SAC learning curves ----------
+def sac_curves(task, title, total=200):
+    """RMS error on the validation robots, relative to the controller underneath (zero correction)."""
+    S = {}
+    for r in csv.DictReader(open(DATA / "residual_sac_learning.csv", encoding="utf8")):
+        if r["task"] == task: S.setdefault(r["seed"], []).append((int(r["steps"]) / 1000, float(r["rmse_mm"])))
+    S = {k: [(x, 100 * (y / v[0][1] - 1)) for x, y in v] for k, v in S.items()}
+    lo, hi, st = (-20, 60, 20) if task == "figure8" else (-15, 5, 5); W_, H_, L, R_, T, B = 400, 250, 52, 14, 14, 38
+    X = lambda x: L + x / total * (W_ - L - R_); Y = lambda y: T + (hi - y) / (hi - lo) * (H_ - T - B)
+    g = "".join(f'<line x1="{L}" x2="{W_ - R_}" y1="{Y(v):.1f}" y2="{Y(v):.1f}" class="{"zero" if v == 0 else "gr"}"/><text x="{L - 8}" y="{Y(v) + 4:.1f}" text-anchor="end">{"+" if v > 0 else "&minus;" if v < 0 else ""}{abs(v)}%</text>' for v in range(lo, hi + 1, st))
+    g += "".join(f'<text x="{X(v):.1f}" y="{H_ - B + 20}" text-anchor="middle">{v}k</text>' for v in range(0, total + 1, 50))
+    for k, v in S.items():
+        g += '<path d="' + "".join(f'{"L" if i else "M"}{X(x):.1f} {Y(y):.1f}' for i, (x, y) in enumerate(v)) + '"/>' + "".join(f'<circle cx="{X(x):.1f}" cy="{Y(y):.1f}" r="3.5"><title>Seed {k}, {x:.0f}k steps: {y:+.1f}%</title></circle>' for x, y in v)
+        print("residual SAC", task, "seed", k, [round(y, 1) for _, y in v])
+    return f'<div><h4>{title}</h4><svg class="curve" viewBox="0 0 {W_} {H_}" role="img" aria-label="Residual SAC, {title}: validation error relative to the controller underneath, by training steps">{g}</svg></div>'
+
 # ---------- data files ----------
 steps = [s for s in hw["steps"] if s["joint"] == 0]; pick = {}
 for s in steps: pick[s["slider"]] = s          # last run per slider
@@ -133,7 +149,7 @@ LOGO = '<svg viewBox="0 0 40 24" fill="none" aria-hidden="true"><path d="M20 12C
 ARROW = '<svg class="arr" viewBox="0 0 22 12" fill="none" aria-hidden="true"><path d="M0 6h19M14 1l6 5-6 5" stroke="currentColor" stroke-width="1.6"/></svg>'
 PINS = json.loads((DATA / "pins.json").read_text())
 PINS = "".join(f'<span class="pin" style="left:{100 * x:.1f}%;top:{100 * y:.1f}%" aria-hidden="true">{i + 1}</span>' for i, (x, y) in enumerate(PINS))
-SUB = {"%ARROW%": ARROW, "%PINS%": PINS, "%HWROWS%": hwrows(), "%BENCHTABLE%": bench_table(), "%HEAT%": heat(), "%SIMREAL%": sim_vs_robot(), "%NEWPATHS%": new_paths()}
+SUB = {"%ARROW%": ARROW, "%PINS%": PINS, "%HWROWS%": hwrows(), "%BENCHTABLE%": bench_table(), "%HEAT%": heat(), "%SIMREAL%": sim_vs_robot(), "%NEWPATHS%": new_paths(), "%SACCURVES%": sac_curves("figure8", "Figure-8") + sac_curves("wrist", "Near-singular wrist")}
 def tex(body):
     """Typeset \\(...\\) and $$...$$ with KaTeX at build time."""
     pat = re.compile(r"\$\$(.+?)\$\$|\\\((.+?)\\\)", re.S); found = [(m[0] or m[1], bool(m[0])) for m in pat.findall(body)]

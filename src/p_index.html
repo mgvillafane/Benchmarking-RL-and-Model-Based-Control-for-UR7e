@@ -59,8 +59,8 @@
         <p>Command the velocity the path asks for, then correct what is left. \(K_p\) reacts to the error now, \(K_i\) removes a steady offset such as a payload, and \(K_d\) damps.</p>
         <p>The arm responds late. A second version looks ahead by the arm's delay \(T_d\) and adds the acceleration needed to cancel its lag \(1/\omega_v\).</p></div>
       <div>
-        <div class="math">$$u=u_{\text{ff}}+K_p\,e+K_i\!\int\! e\,dt+K_d\,\dot e,\qquad e=q_r-q$$</div>
-        <div class="math">$$u_{\text{ff}}=\dot q_r(t)\quad\text{or}\quad u_{\text{ff}}=\dot q_r(t+T_d)+\tfrac{1}{\omega_v}\,\ddot q_r(t+T_d)$$</div>
+        <div class="math">$$\begin{aligned}u&=u_{\text{ff}}+K_p\,e+K_i\!\int\! e\,dt+K_d\,\dot e\\e&=q_r-q\end{aligned}$$</div>
+        <div class="math">$$\begin{aligned}u_{\text{ff}}&=\dot q_r(t)\quad\text{or}\\u_{\text{ff}}&=\dot q_r(t+T_d)+\ddot q_r(t+T_d)/\omega_v\end{aligned}$$</div>
         <dl class="where"><div><dt>\(u_{\text{ff}}\)</dt><dd>feedforward: the simple and the model-based version</dd></div><div><dt>\(T_d,\,1/\omega_v\)</dt><dd>4 ms and 20 ms in our model of the arm</dd></div></dl>
       </div>
     </div>
@@ -70,7 +70,7 @@
         <p>Predict the arm over a short horizon and find the whole sequence of commands that tracks best within the speed and acceleration limits. Send only the first command, then solve again with fresh measurements.</p>
         <p>If the arm moves differently than predicted, something is missing from the model. MPC absorbs it in an offset \(\delta\), which is how it copes with a payload nobody told it about.</p></div>
       <div>
-        <div class="math">$$\begin{aligned}\min_{u_0,\dots,u_{N-1}}\ &\sum_{k=1}^{N}\|q_k-q_{r,k}\|^2+w_v\|v_k-\dot q_{r,k}\|^2+w_u\|u_{k-1}-u_{k-2}\|^2\\[2pt]\text{s.t.}\ \ &\dot q=v,\quad \dot v=\omega_v(u+\delta-v),\quad |u|\le \dot q_{\max},\quad |\dot v|\le a_{\max}\end{aligned}$$</div>
+        <div class="math">$$\begin{aligned}\min_{u_0,\dots,u_{N-1}}\ \sum_{k=1}^{N}\ &\|q_k-q_{r,k}\|^2+w_v\|v_k-\dot q_{r,k}\|^2\\&+w_u\|u_{k-1}-u_{k-2}\|^2\\[4pt]\text{s.t.}\quad&\dot q=v,\quad \dot v=\omega_v(u+\delta-v)\\&|u|\le \dot q_{\max},\quad |\dot v|\le a_{\max}\end{aligned}$$</div>
         <div class="math">$$\delta\leftarrow\delta+\gamma\,\frac{v_{\text{measured}}-v_{\text{predicted}}}{b}$$</div>
         <dl class="where"><div><dt>\(v\)</dt><dd>predicted joint velocity</dd></div><div><dt>\(w_v,w_u\)</dt><dd>weights on velocity error and on abrupt commands</dd></div><div><dt>\(\gamma\)</dt><dd>how fast to trust new evidence, 0 to 1</dd></div><div><dt>\(b\)</dt><dd>effect of a command on velocity in one step</dd></div></dl>
       </div>
@@ -80,7 +80,7 @@
       <div><h3><span class="key model"></span>Nonlinear MPC</h3>
         <p>The same prediction and limits, but the cost is the error of the tool, not of the joints. The controller can then choose which joints to move, which helps near a singularity.</p></div>
       <div>
-        <div class="math">$$\begin{aligned}\min_{u_0,\dots,u_{N-1}}\ \sum_{k=1}^{N}\ &\|p(q_k)-p_{r,k}\|^2+w_R\|e_R(q_k)\|^2\\[-6pt]&+w_v\|v_k-\dot q_{r,k}\|^2+w_u\|u_{k-1}-u_{k-2}\|^2\end{aligned}$$</div>
+        <div class="math">$$\begin{aligned}\min_{u_0,\dots,u_{N-1}}\ \sum_{k=1}^{N}\ &\|p(q_k)-p_{r,k}\|^2+w_R\|e_R(q_k)\|^2\\&+w_v\|v_k-\dot q_{r,k}\|^2+w_u\|u_{k-1}-u_{k-2}\|^2\end{aligned}$$</div>
         <dl class="where"><div><dt>\(p(q)\)</dt><dd>tool position from the joint angles</dd></div><div><dt>\(e_R\)</dt><dd>tool orientation error</dd></div></dl>
       </div>
     </div>
@@ -91,7 +91,7 @@
         <p>It learns by trial and error. Actions that did better than expected become more likely, and the clip keeps each update from changing the policy too much.</p></div>
       <div>
         <div class="math">$$u=\dot q_r+0.5\,\pi_\theta(o)$$</div>
-        <div class="math">$$\max_\theta\ \mathbb E\Big[\min\big(\rho\,\hat A,\ \operatorname{clip}(\rho,\,1-\epsilon,\,1+\epsilon)\,\hat A\big)\Big],\qquad \rho=\frac{\pi_\theta(a\mid o)}{\pi_{\text{old}}(a\mid o)}$$</div>
+        <div class="math">$$\begin{aligned}&\max_\theta\ \mathbb E\Big[\min\big(\rho\,\hat A,\ \operatorname{clip}(\rho,\,1-\epsilon,\,1+\epsilon)\,\hat A\big)\Big]\\[4pt]&\rho=\frac{\pi_\theta(a\mid o)}{\pi_{\text{old}}(a\mid o)}\end{aligned}$$</div>
         <dl class="where"><div><dt>\(\hat A\)</dt><dd>how much better an action was than average</dd></div><div><dt>\(\rho\)</dt><dd>how much more likely the new policy makes it</dd></div><div><dt>\(\epsilon\)</dt><dd>0.2, the size of the clip</dd></div></dl>
       </div>
     </div>
@@ -120,7 +120,7 @@
       <div><h3>One score for all of them</h3>
         <p>Mostly the squared distance between the tool and its target, plus small terms for effort and jerky torque, and a large penalty for each joint limit broken. We tune gains and choose trained networks with the same \(\mathcal J\).</p></div>
       <div>
-        <div class="math">$$\begin{aligned}\mathcal J&=\frac{10^4}{N}\sum_{k=1}^{N}c_k+1000\,n\\c_k&=\|p_k-p_{r,k}\|^2+(L\,\phi_k)^2+w_\tau\|\tau_k\|^2+w_\Delta\|\tau_k-\tau_{k-1}\|^2\end{aligned}$$</div>
+        <div class="math">$$\begin{aligned}\mathcal J&=\frac{10^4}{N}\sum_{k=1}^{N}c_k+1000\,n\\[2pt]c_k&=\|p_k-p_{r,k}\|^2+(L\,\phi_k)^2\\&\quad+w_\tau\|\tau_k\|^2+w_\Delta\|\tau_k-\tau_{k-1}\|^2\end{aligned}$$</div>
         <dl class="where"><div><dt>\(\phi\)</dt><dd>tool orientation error; counted on the wrist task only</dd></div><div><dt>\(L\)</dt><dd>0.1 m, so 1&deg; counts like 1.75 mm</dd></div><div><dt>\(\tau\)</dt><dd>joint torque</dd></div><div><dt>\(n\)</dt><dd>joint limits broken, counted every 20 ms</dd></div></dl>
       </div>
     </div>
