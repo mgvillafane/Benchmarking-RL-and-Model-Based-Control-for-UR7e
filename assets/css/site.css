@@ -252,6 +252,13 @@ pre .c { color: #8f99aa; }
 .dots-val { position: absolute; top: 50%; transform: translateY(-50%); margin-left: 14px; font: 500 13.5px/1 var(--mono); color: var(--ink); transition: left 0.45s cubic-bezier(0.22, 1, 0.36, 1); white-space: nowrap; }
 .dots-row.fail .dots-mark { background: #fff !important; box-shadow: inset 0 0 0 2px var(--ink-3); }
 .dots-row.fail .dots-val { color: var(--ink-2); font-family: var(--sans); }
+.dots.still { padding-bottom: 34px; margin-top: 14px; }
+.dots.still .dots-row { position: relative; height: 46px; }
+.dots.still .dots-mark { background: var(--model); transition: none; }
+.tick { position: absolute; top: 9px; bottom: 9px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--ink); }
+.tick.off { background: none; border-left: 2px dotted var(--ink-3); width: 0; margin-left: -1px; border-radius: 0; }
+.legend .tick { position: static; display: inline-block; width: 3px; height: 15px; margin: 0 8px 0 2px; vertical-align: -2px; }
+.legend .tick.off { width: 0; }
 .dots-grid { position: absolute; left: 216px; right: 0; top: 0; bottom: 0; pointer-events: none; }
 .dots-grid i { position: absolute; top: 0; bottom: 26px; width: 1px; background: var(--line); }
 .dots-grid em { position: absolute; bottom: 0; transform: translateX(-50%); font: 400 12.5px/1 var(--sans); font-style: normal; color: var(--ink-3); white-space: nowrap; }
