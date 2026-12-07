@@ -113,8 +113,11 @@ figcaption, .cap { font: 400 14.5px/1.55 var(--sans); color: var(--ink-2); margi
 figcaption b, .cap b { color: var(--ink); font-weight: 600; }
 .media { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: #fff; }
 .media video, .media img { width: 100%; height: auto; }
+.photo { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 28px; align-items: end; }
+.split.mid { align-items: center; }
 .duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
 .duo figure { margin-block: 0 !important; }
+.prose + .duo { margin-top: 28px; }
 
 /* ---------- tables ---------- */
 .tbl { overflow-x: auto; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--line-2); }
@@ -332,6 +335,7 @@ pre .c { color: #8f99aa; }
   .trace-grid > div + div { border-left: 0; border-top: 1px solid var(--line); }
   .trace-cell svg { max-width: 440px; margin-inline: auto; }
   .duo, .trio { grid-template-columns: minmax(0, 1fr); }
+  .photo { grid-template-columns: minmax(0, 1fr); }
   .rows > li { grid-template-columns: minmax(0, 1fr); }
   .next { grid-template-columns: minmax(0, 1fr); }
   .next a + a { border-left: 0; border-top: 1px solid var(--line); padding-left: 0; }
