@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design | Learned vs. model-based control on a UR7e</title>
+<meta name="description" content="The criteria, the controllers and the trade-offs behind our UR7e control benchmark.">
+<meta property="og:title" content="Design | Learned vs. model-based control on a UR7e">
+<meta property="og:description" content="The criteria, the controllers and the trade-offs behind our UR7e control benchmark.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://mgvillafane.github.io/Benchmarking-RL-and-Model-Based-Control-for-UR7e/design.html">
+<meta property="og:image" content="https://mgvillafane.github.io/Benchmarking-RL-and-Model-Based-Control-for-UR7e/assets/media/arm.jpg">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&display=swap">
+<link rel="stylesheet" href="assets/css/site.css">
+<script>document.documentElement.classList.add("js")</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+<a class="brand" href="./"><svg viewBox="0 0 40 24" fill="none" aria-hidden="true"><path d="M20 12C15 5 11 3.5 8 3.5a6.5 8.5 0 0 0 0 17c3 0 7-1.500 12-8.500" stroke="#244ac4" stroke-width="3" stroke-linecap="round"/><path d="M20 12c5-7 9-8.500 12-8.500a6.500 8.500 0 0 1 0 17c-3 0-7-1.500-12-8.500" stroke="#c95414" stroke-width="3" stroke-linecap="round"/></svg>UR7e Benchmark</a>
+<button class="menu" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
+<nav class="nav" id="nav" aria-label="Pages"><a href="./">Introduction</a><a href="design.html" aria-current="page">Design</a><a href="implementation.html">Implementation</a><a href="results.html">Results</a><a href="conclusion.html">Conclusion</a><a href="materials.html">Materials</a></nav>
+</div></header>
+<main id="main">
+<div class="page-head"><div class="wrap"><p class="eyebrow">Design</p><h1>A fair fight, by design</h1><p class="lead">Any controller can be made to look good or bad. These are the rules we set so neither side could win by accident, and the controllers we put through them.</p></div></div>
+<div class="wrap doc">
+<nav class="toc" aria-label="On this page"><ol><li><a href="#criteria">Criteria</a></li><li><a href="#design">Chosen design</a></li><li><a href="#tradeoffs">Trade-offs</a></li><li><a href="#impact">Robustness, durability, efficiency</a></li></ol></nav>
+<div>
+<section id="criteria">
+  <h2>Design criteria</h2>
+  <div class="prose"><p>The system had to do two things: run any controller on the same tracking task and score it, in simulation and on the arm. These are the criteria we held it to.</p></div>
+  <div class="tbl"><table>
+    <thead><tr><th>Criterion</th><th>What it means here</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Same interface</strong></td><td>Every controller sends joint velocities through the same servo. A second, simulation-only comparison uses joint torques.</td></tr>
+      <tr><td><strong>Same information</strong></td><td>The same joint reference and 0.2&nbsp;s look-ahead, the same sensor noise, and the nominal robot model only. No controller sees the true payload or friction.</td></tr>
+      <tr><td><strong>Same score</strong></td><td>One cost for everyone: squared tool error plus small effort and smoothness terms, with a penalty for breaking speed or acceleration limits.</td></tr>
+      <tr><td><strong>Same failure rule</strong></td><td>A joint error above 0.5&nbsp;rad, a runaway cost or an invalid state ends the run for any controller, and the run counts as failed.</td></tr>
+      <tr><td><strong>Properly tuned</strong></td><td>Optuna searches each model-based controller's gains until they stop improving, for three seeds.</td></tr>
+      <tr><td><strong>Tested on unseen robots</strong></td><td>Four randomized robots held out from tuning, plus a 2&nbsp;kg payload outside the training range.</td></tr>
+      <tr><td><strong>Safe on the real arm</strong></td><td>One safety layer around every controller, with speed and acceleration limits and automatic stops.</td></tr>
+    </tbody></table></div>
+</section>
+
+<section id="design">
+  <h2>The design we chose</h2>
+  <div class="prose"><p>One control loop with a single swappable part. The path, the limits, the servo and the scoring stay fixed; only the controller changes. The same controller objects run in the simulator and on the lab arm.</p></div>
+  <figure>
+    <div class="flow">
+      <div class="flow-row">
+        <div class="node"><b>Path</b><span>Tool path turned into joint angles by inverse kinematics</span></div>
+        <svg class="arr" viewBox="0 0 22 12" fill="none" aria-hidden="true"><path d="M0 6h19M14 1l6 5-6 5" stroke="currentColor" stroke-width="1.6"/></svg>
+        <div class="node hot"><b>Controller</b><span>PID, MPC, NMPC, PPO, SAC or residual RL</span></div>
+        <svg class="arr" viewBox="0 0 22 12" fill="none" aria-hidden="true"><path d="M0 6h19M14 1l6 5-6 5" stroke="currentColor" stroke-width="1.6"/></svg>
+        <div class="node"><b>Safety layer</b><span>Speed and acceleration limits, automatic stops</span></div>
+        <svg class="arr" viewBox="0 0 22 12" fill="none" aria-hidden="true"><path d="M0 6h19M14 1l6 5-6 5" stroke="currentColor" stroke-width="1.6"/></svg>
+        <div class="node"><b>Robot</b><span>UR7e velocity servo, or its MuJoCo model</span></div>
+      </div>
+      <div class="flow-back"><span>Measured joint angles and velocities<i class="m-only"> go back to the controller</i></span></div>
+    </div>
+    <figcaption>The loop on the arm. In simulation, the PID-type controllers sit behind an equivalent limiter, MPC enforces the limits itself, and plain PPO and SAC are penalized for breaking them.</figcaption>
+  </figure>
+
+  <div class="prose"><p>The <a href="./#controllers">introduction</a> explains how each controller computes its command.</p></div>
+</section>
+
+<section id="tradeoffs">
+  <h2>Choices and trade-offs</h2>
+  <ul class="rows">
+    <li><h3>Velocity commands, not torque</h3><p>The lab arms run PolyScope&nbsp;5.22, and direct torque control needs 5.23. Velocity is what we can run for real, but UR's inner servo then hides most of the arm's dynamics. We compare torque control in simulation only.</p></li>
+    <li><h3>Re-planning impossible references</h3><p>Near the singularity we first re-plan the joint path within speed and acceleration limits. That took MPC from 15.4 to 0.64&nbsp;mm. It costs an extra planning step before the run, and it did not help PPO: trained on the re-planned path, it got 1.80&nbsp;mm on the figure-8 instead of 1.38.</p></li>
+    <li><h3>PPO adjusts the reference</h3><p>Starting from the path's own velocity makes training short: one million steps, on a CPU. The price is that PPO is not learning motion from nothing. A separate policy that does is on the <a href="results.html#learning">results page</a>.</p></li>
+    <li><h3>A hand-made training reward</h3><p>PPO is scored on the shared cost but learns from a tracking reward, which cut its error from 6.58 to 1.38&nbsp;mm. The model-based tuner optimizes the real score directly, so this difference works against RL.</p></li>
+    <li><h3>Different decision rates</h3><p>MPC's tuner chose 250&nbsp;Hz; PPO decides at 50&nbsp;Hz. We re-tuned MPC at 50&nbsp;Hz to check: 0.45&nbsp;mm, still three times better than PPO. Running PPO faster made its figure-8 worse.</p></li>
+  </ul>
+</section>
+
+<section id="impact">
+  <h2>What this means for a real machine</h2>
+  <div class="prose">
+    <h3 style="margin-top:0">Robustness</h3>
+    <p>We changed one thing at a time without re-tuning: a slower servo, more delay, heavier links, extra payload. With 3&nbsp;kg of unexpected payload, MPC went from 0.23 to 0.49&nbsp;mm and PPO from 1.39 to 7.84&nbsp;mm. Predictive control has its own weak spot: with three times the expected delay, MPC rose to 3.19&nbsp;mm while PID + gravity stayed at 0.57. The <a href="results.html#robust">full table</a> shows no controller is best everywhere.</p>
+    <h3>Durability</h3>
+    <p>Jittery commands make noise and add wear to gearboxes. On the arm, MPC changed its command by about 1.3&nbsp;mrad/s per 10&nbsp;ms step, against 12&ndash;25 for PID + gravity and 20 for PPO, at the same speed. The PID runs buzzed audibly.</p>
+    <h3>Efficiency</h3>
+    <p>All three fit easily in the 10&nbsp;ms loop on the lab computer: 0.2&nbsp;ms per decision for PID, 0.6 for PPO and 1.9 for MPC. Setup cost differs more. Tuning a model-based controller took 700 to 10,000 seconds of simulated time per seed; training PPO took 20,000.</p>
+  </div>
+</section>
+</div>
+</div>
+</main>
+<footer class="foot"><div class="wrap">
+<div><a class="brand" href="./"><svg viewBox="0 0 40 24" fill="none" aria-hidden="true"><path d="M20 12C15 5 11 3.5 8 3.5a6.5 8.5 0 0 0 0 17c3 0 7-1.500 12-8.500" stroke="#244ac4" stroke-width="3" stroke-linecap="round"/><path d="M20 12c5-7 9-8.500 12-8.500a6.500 8.500 0 0 1 0 17c-3 0-7-1.500-12-8.500" stroke="#c95414" stroke-width="3" stroke-linecap="round"/></svg>UR7e Benchmark</a><p>Final project for EECS 106A/206A at UC Berkeley, Fall 2026. A fair comparison of learned and model-based control on a real robot arm.</p><p class="by">By Ryan Salman, Marcos Gomez Villafane, Mihir Kulkarni, Maria and Tyler.</p></div>
+<div><h2>Pages</h2><ul><li><a href="./">Introduction</a></li><li><a href="design.html">Design</a></li><li><a href="implementation.html">Implementation</a></li><li><a href="results.html">Results</a></li><li><a href="conclusion.html">Conclusion</a></li><li><a href="materials.html">Materials</a></li></ul></div>
+<div><h2>Links</h2><ul><li><a href="https://github.com/mgvillafane/Benchmarking-RL-and-Model-Based-Control-for-UR7e">Website source on GitHub</a></li><li><a href="https://arxiv.org/abs/2506.17832">Leveling the Playing Field (paper)</a></li><li><a href="materials.html#media">Videos and data</a></li></ul></div>
+</div></footer>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/site.js"></script>
+</body>
+</html>

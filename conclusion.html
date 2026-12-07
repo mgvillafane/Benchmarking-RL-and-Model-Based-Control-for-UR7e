@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conclusion | Learned vs. model-based control on a UR7e</title>
+<meta name="description" content="How the results met the design criteria, what went wrong, and what we would do next.">
+<meta property="og:title" content="Conclusion | Learned vs. model-based control on a UR7e">
+<meta property="og:description" content="How the results met the design criteria, what went wrong, and what we would do next.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://mgvillafane.github.io/Benchmarking-RL-and-Model-Based-Control-for-UR7e/conclusion.html">
+<meta property="og:image" content="https://mgvillafane.github.io/Benchmarking-RL-and-Model-Based-Control-for-UR7e/assets/media/arm.jpg">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&display=swap">
+<link rel="stylesheet" href="assets/css/site.css">
+<script>document.documentElement.classList.add("js")</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+<a class="brand" href="./"><svg viewBox="0 0 40 24" fill="none" aria-hidden="true"><path d="M20 12C15 5 11 3.5 8 3.5a6.5 8.5 0 0 0 0 17c3 0 7-1.500 12-8.500" stroke="#244ac4" stroke-width="3" stroke-linecap="round"/><path d="M20 12c5-7 9-8.500 12-8.500a6.500 8.500 0 0 1 0 17c-3 0-7-1.500-12-8.500" stroke="#c95414" stroke-width="3" stroke-linecap="round"/></svg>UR7e Benchmark</a>
+<button class="menu" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
+<nav class="nav" id="nav" aria-label="Pages"><a href="./">Introduction</a><a href="design.html">Design</a><a href="implementation.html">Implementation</a><a href="results.html">Results</a><a href="conclusion.html" aria-current="page">Conclusion</a><a href="materials.html">Materials</a></nav>
+</div></header>
+<main id="main">
+<div class="page-head"><div class="wrap"><p class="eyebrow">Conclusion</p><h1>What we learned, and what we would fix</h1><p class="lead">The answer is clear for this task. The road to it was less tidy.</p></div></div>
+<div class="wrap doc">
+<nav class="toc" aria-label="On this page"><ol><li><a href="#criteria">Against the criteria</a></li><li><a href="#difficulties">What went wrong</a></li><li><a href="#flaws">Flaws and shortcuts</a></li><li><a href="#next">With more time</a></li></ol></nav>
+<div>
+<section id="criteria">
+  <h2>Did it meet the criteria?</h2>
+  <div class="prose"><p>Mostly yes. The benchmark gives one answer in simulation and on the arm: with this much modelling available, model-based control tracks better, and learning is most useful as a correction on top. Three criteria were met only in part.</p></div>
+  <div class="tbl"><table>
+    <thead><tr><th>Criterion</th><th>Result</th><th>Detail</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Same interface and score</strong></td><td>Met</td><td>Every controller runs through one environment and one set of metrics.</td></tr>
+      <tr><td><strong>Same information</strong></td><td>Mostly met</td><td>Same references, noise and 0.2&nbsp;s look-ahead. MPC also reads future velocities, and its servo model is exact in simulation.</td></tr>
+      <tr><td><strong>Properly tuned</strong></td><td>Partly met</td><td>Model-based gains were tuned to convergence. We did not search PPO's or SAC's training settings, which favours the model-based side.</td></tr>
+      <tr><td><strong>Tested on unseen robots</strong></td><td>Met</td><td>Repeating the tests on 20 robots instead of 4 left the ranking unchanged.</td></tr>
+      <tr><td><strong>Works on the real arm</strong></td><td>Partly met</td><td>Three controllers ran the figure-8, at 0.1 and 0.15&times; speed. The hard task ran only in simulation.</td></tr>
+      <tr><td><strong>Safe</strong></td><td>Met</td><td>Three early runs went wrong, and the safety layer stopped each one at the 0.15&nbsp;rad limit.</td></tr>
+    </tbody></table></div>
+</section>
+
+<section id="difficulties">
+  <h2>What went wrong</h2>
+  <h3 style="margin-top:0">The speed slider that scaled our commands</h3>
+  <div class="prose"><p>Our first live runs, on Dec&nbsp;3, all stopped early. The controller kept asking for more speed, reached its 1&nbsp;rad/s limit, and fell behind until the joint error hit 0.15&nbsp;rad.</p></div>
+  <figure class="chart plot">
+    <div class="chart-head"><h3>Largest joint error until the safety stop at 0.15&nbsp;rad</h3></div>
+    <div data-aborts></div>
+    <figcaption>Three PID + gravity runs at 0.25&times; speed, Dec&nbsp;3. They covered 13, 35 and 66&nbsp;% of the path.</figcaption>
+  </figure>
+  <div class="prose"><p>The cause was the speed slider on the robot's pendant. It multiplies every velocity command. We had listed that as a possible problem but had not measured it. Step tests confirmed it: command one joint at 0.1&nbsp;rad/s and measure what it does. The arm moved at exactly 20, 40 and 60&nbsp;% of the command.</p></div>
+  <figure class="chart">
+    <div class="chart-head"><h3>Base joint speed, commanded and measured (rad/s)</h3><div class="legend"><span><span class="key" style="background:#a3aab7"></span>Commanded</span><span><span class="key model"></span>Measured</span></div></div>
+    <div class="trio" data-steps style="margin-top:14px"></div>
+    <figcaption>Step tests on the lab arm, Dec&nbsp;4.</figcaption>
+  </figure>
+  <div class="prose"><p>With the slider added to the simulator, it reproduced the three stops to within 0.05&nbsp;s. We then chose speeds the arm could reach: 0.1&times; with the slider at 40&nbsp;%, and 0.15&times; at 60&nbsp;%. Every run on the evening of Dec&nbsp;4 finished.</p>
+  <h3>Gains that were fine in simulation and oscillated on the arm</h3>
+  <p>PID + gravity with its tuned gains ran cleanly with the slider at 20&nbsp;%, but at 40&nbsp;% it swung back and forth about once a second, with a squeak. Cutting the integral gain to a quarter stopped the swinging. A buzz remained, and the logs trace most of it to the derivative term.</p>
+  <h3>Teaching PPO the right thing</h3>
+  <p>In our shared score, failing costs about a million times more than tracking badly. Trained on it directly, PPO learned not to fail and nothing else: 114&nbsp;mm of error. Rescaling helped. Rewarding joint angles, tool position and joint velocity together is what brought it to 1.38&nbsp;mm. The same reward did not carry over to the wrist task.</p></div>
+</section>
+
+<section id="flaws">
+  <h2>Flaws and shortcuts</h2>
+  <ul class="rows">
+    <li><h3>Slow and few robot runs</h3><p>Ten good runs on one path, at no more than 15&nbsp;% of the benchmark's full speed. The gap between controllers is large, but the sample is small.</p></li>
+    <li><h3>No outside measurement</h3><p>Tool error on the arm is computed from the joint sensors. It shows how well each controller follows its command, not the arm's absolute accuracy.</p></li>
+    <li><h3>An approximate servo model</h3><p>The simulator's servo speed and delay were educated guesses. The step tests gave a 10&ndash;30&nbsp;ms response time, in line with the 20&nbsp;ms we assumed, but we have not fitted the delay.</p></li>
+    <li><h3>Gains tuned at other rates</h3><p>MPC was tuned at 250&nbsp;Hz and ran at 100&nbsp;Hz on the arm. Re-tuned for 100&nbsp;Hz in simulation, it scored 0.30&nbsp;mm instead of 0.21.</p></li>
+    <li><h3>PPO trained in one place</h3><p>It sees absolute joint angles and trained around one pose, so we do not expect it to work elsewhere without more training.</p></li>
+  </ul>
+</section>
+
+<section id="next">
+  <h2>With more time</h2>
+  <div class="prose"><ul>
+    <li>Run residual PPO on the arm. It is the most promising learned option, and it has only been through a dry run there.</li>
+    <li>Run faster, then try the near-singular task on the real robot.</li>
+    <li>Measure the tool with an external tracker.</li>
+    <li>Fit the servo model to the step tests, and randomize the servo during training so PPO learns to handle it.</li>
+    <li>Train PPO over the whole workspace with relative inputs, so it is not tied to one pose.</li>
+    <li>Compare torque control on hardware once the arm has PolyScope&nbsp;5.23.</li>
+  </ul></div>
+</section>
+</div>
+</div>
+</main>
+<footer class="foot"><div class="wrap">
+<div><a class="brand" href="./"><svg viewBox="0 0 40 24" fill="none" aria-hidden="true"><path d="M20 12C15 5 11 3.5 8 3.5a6.5 8.5 0 0 0 0 17c3 0 7-1.500 12-8.500" stroke="#244ac4" stroke-width="3" stroke-linecap="round"/><path d="M20 12c5-7 9-8.500 12-8.500a6.500 8.500 0 0 1 0 17c-3 0-7-1.500-12-8.500" stroke="#c95414" stroke-width="3" stroke-linecap="round"/></svg>UR7e Benchmark</a><p>Final project for EECS 106A/206A at UC Berkeley, Fall 2026. A fair comparison of learned and model-based control on a real robot arm.</p><p class="by">By Ryan Salman, Marcos Gomez Villafane, Mihir Kulkarni, Maria and Tyler.</p></div>
+<div><h2>Pages</h2><ul><li><a href="./">Introduction</a></li><li><a href="design.html">Design</a></li><li><a href="implementation.html">Implementation</a></li><li><a href="results.html">Results</a></li><li><a href="conclusion.html">Conclusion</a></li><li><a href="materials.html">Materials</a></li></ul></div>
+<div><h2>Links</h2><ul><li><a href="https://github.com/mgvillafane/Benchmarking-RL-and-Model-Based-Control-for-UR7e">Website source on GitHub</a></li><li><a href="https://arxiv.org/abs/2506.17832">Leveling the Playing Field (paper)</a></li><li><a href="materials.html#media">Videos and data</a></li></ul></div>
+</div></footer>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/site.js"></script>
+</body>
+</html>

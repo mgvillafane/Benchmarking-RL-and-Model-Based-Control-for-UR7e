@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Results | Learned vs. model-based control on a UR7e</title>
+<meta name="description" content="Tracking results for MPC, PID, PPO, SAC and residual RL on a real UR7e and in simulation.">
+<meta property="og:title" content="Results | Learned vs. model-based control on a UR7e">
+<meta property="og:description" content="Tracking results for MPC, PID, PPO, SAC and residual RL on a real UR7e and in simulation.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://mgvillafane.github.io/Benchmarking-RL-and-Model-Based-Control-for-UR7e/results.html">
+<meta property="og:image" content="https://mgvillafane.github.io/Benchmarking-RL-and-Model-Based-Control-for-UR7e/assets/media/arm.jpg">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&display=swap">
+<link rel="stylesheet" href="assets/css/site.css">
+<script>document.documentElement.classList.add("js")</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+<a class="brand" href="./"><svg viewBox="0 0 40 24" fill="none" aria-hidden="true"><path d="M20 12C15 5 11 3.5 8 3.5a6.5 8.5 0 0 0 0 17c3 0 7-1.500 12-8.500" stroke="#244ac4" stroke-width="3" stroke-linecap="round"/><path d="M20 12c5-7 9-8.500 12-8.500a6.500 8.500 0 0 1 0 17c-3 0-7-1.500-12-8.500" stroke="#c95414" stroke-width="3" stroke-linecap="round"/></svg>UR7e Benchmark</a>
+<button class="menu" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
+<nav class="nav" id="nav" aria-label="Pages"><a href="./">Introduction</a><a href="design.html">Design</a><a href="implementation.html">Implementation</a><a href="results.html" aria-current="page">Results</a><a href="conclusion.html">Conclusion</a><a href="materials.html">Materials</a></nav>
+</div></header>
+<main id="main">
+<div class="page-head"><div class="wrap"><p class="eyebrow">Results</p><h1>MPC won, on the arm and in simulation</h1><p class="lead">Ten runs on the real robot, nine controllers in simulation, and the conditions that break them.</p></div></div>
+<div class="wrap doc">
+<nav class="toc" aria-label="On this page"><ol><li><a href="#robot">On the real arm</a></li><li><a href="#benchmark">Full benchmark</a></li><li><a href="#setup-matters">Setup matters</a></li><li><a href="#robust">What breaks them</a></li><li><a href="#learning">PPO learning</a></li><li><a href="#pose">A new pose</a></li></ol></nav>
+<div>
+<section id="robot">
+  <h2>On the real arm</h2>
+  <div class="prose"><p>On the evening of Dec&nbsp;4 we ran MPC, PID + gravity and PPO on the lab UR7e. All ten runs finished the figure-8 without a safety stop. MPC had the smallest error every time, and PPO's was more than ten times larger.</p></div>
+  <figure>
+    <div class="media"><video controls muted playsinline preload="none" poster="assets/media/hardware_replay.jpg" width="1920" height="700"><source src="assets/media/hardware_replay.mp4" type="video/mp4"></video></div>
+    <figcaption><b>The robot runs, replayed.</b> The joint angles logged on the arm, played back on the 3-D model at twice the speed. The coloured path exaggerates the tracking error 20 times.</figcaption>
+  </figure>
+  <div class="tbl"><table>
+    <thead><tr><th>Controller</th><th class="n">Speed</th><th class="n">Runs</th><th class="n">RMS error (mm)</th><th class="n">Peak (mm)</th><th class="n">Tool tilt, RMS (deg)</th></tr></thead>
+    <tbody><tr><td><span class="key model"></span>MPC</td><td class="n">0.1&times;</td><td class="n">2</td><td class="n">0.16, 0.10</td><td class="n">0.6, 0.4</td><td class="n">0.01, 0.01</td></tr><tr><td><span class="key model"></span>MPC</td><td class="n">0.15&times;</td><td class="n">2</td><td class="n">0.14, 0.16</td><td class="n">0.6, 0.4</td><td class="n">0.02, 0.02</td></tr><tr><td><span class="key model"></span>PID + gravity</td><td class="n">0.1&times;</td><td class="n">3</td><td class="n">0.30, 0.35, 0.22</td><td class="n">0.9, 1.6, 0.7</td><td class="n">0.03, 0.04, 0.02</td></tr><tr><td><span class="key learned"></span>PPO</td><td class="n">0.1&times;</td><td class="n">2</td><td class="n">1.90, 1.87</td><td class="n">4.0, 3.9</td><td class="n">0.70, 0.70</td></tr><tr><td><span class="key learned"></span>PPO</td><td class="n">0.15&times;</td><td class="n">1</td><td class="n">1.61</td><td class="n">4.1</td><td class="n">0.65</td></tr></tbody></table></div>
+  <p class="cap">Every run of that session is listed. Speed is relative to the benchmark's full speed; the arm was limited to 40&ndash;60&nbsp;% on the pendant. PID + gravity used a quarter of its tuned integral gain (see <a href="conclusion.html#difficulties">what went wrong</a>). Errors come from the joint sensors through the robot model.</p>
+  <div class="prose" style="margin-top:28px"><p>Rehearsals predicted these numbers well for the model-based controllers. With the pendant slider included, the simulator gave 0.20&nbsp;mm for MPC at 0.15&times;, and the arm measured 0.14 and 0.16.</p></div>
+</section>
+
+<section id="benchmark">
+  <h2>The full benchmark</h2>
+  <div class="prose"><p>In simulation we could run every controller at full speed, with more load, and on a much harder task. Change the settings to see how the ranking moves.</p></div>
+  <div class="chart" data-bench>
+    <div class="chart-head"><h3 data-bench-title>Figure-8 at 1&times; speed, held-out robots</h3><div class="legend"><span><span class="key model"></span>Model-based</span><span><span class="key learned"></span>Learned</span><span><span class="key hybrid"></span>Learned on top of a model</span></div></div>
+    <form class="controls" onsubmit="return false">
+      <fieldset class="seg"><legend>Task</legend><div><label><input type="radio" name="task" value="figure8" checked><span>Figure-8</span></label><label><input type="radio" name="task" value="wrist"><span>Near-singular wrist</span></label></div></fieldset>
+      <fieldset class="seg"><legend>Load</legend><div><label><input type="radio" name="load" value="held" checked><span>As trained</span></label><label><input type="radio" name="load" value="ood"><span>+2 kg</span></label></div></fieldset>
+      <fieldset class="seg"><legend>Speed</legend><div><label><input type="radio" name="speed" value="0"><span>0.25&times;</span></label><label><input type="radio" name="speed" value="1"><span>0.5&times;</span></label><label><input type="radio" name="speed" value="2"><span>0.75&times;</span></label><label><input type="radio" name="speed" value="3" checked><span>1&times;</span></label></div></fieldset>
+    </form>
+    <div class="dots"></div>
+    <p class="cap">RMS tool-position error in mm, on a log scale. Median over three seeds. &ldquo;Failed&rdquo; means at least one test run broke the failure rule. PID and MPC track the feasible joint reference. NMPC, PPO and SAC track the original one.</p>
+    <details class="data"><summary>Show the numbers as a table</summary><div class="tbl"><table><thead><tr><th>Controller, RMS error at 1&times; (mm)</th><th class="n">Figure-8</th><th class="n">Figure-8, +2 kg</th><th class="n">Wrist</th><th class="n">Wrist, +2 kg</th></tr></thead><tbody><tr><td><span class="key model"></span>MPC</td><td class="n">0.21</td><td class="n">0.36</td><td class="n">0.64</td><td class="n">0.97</td></tr><tr><td><span class="key model"></span>Nonlinear MPC</td><td class="n">0.46</td><td class="n">0.44</td><td class="n">0.62</td><td class="n">0.73</td></tr><tr><td><span class="key model"></span>PID + gravity</td><td class="n">0.45</td><td class="n">0.52</td><td class="n">3.55</td><td class="n">4.04</td></tr><tr><td><span class="key model"></span>PID + model FF</td><td class="n">0.57</td><td class="n">0.53</td><td class="n">2.57</td><td class="n">3.13</td></tr><tr><td><span class="key model"></span>PID + feedforward</td><td class="n">0.73</td><td class="n">0.94</td><td class="n">4.40</td><td class="n">5.35</td></tr><tr><td><span class="key hybrid"></span>Residual PPO</td><td class="n">0.52</td><td class="n">0.49</td><td class="n">2.66</td><td class="n">3.59</td></tr><tr><td><span class="key learned"></span>PPO</td><td class="n">1.38</td><td class="n">3.19</td><td class="n">Failed</td><td class="n">Failed</td></tr><tr><td><span class="key learned"></span>PPO, shared cost</td><td class="n">6.58</td><td class="n">9.00</td><td class="n">Failed</td><td class="n">Failed</td></tr><tr><td><span class="key learned"></span>SAC</td><td class="n">10.38</td><td class="n">10.21</td><td class="n">14.17</td><td class="n">18.29</td></tr></tbody></table></div></details>
+  </div>
+  <div class="prose">
+    <ul>
+      <li><strong>MPC leads the figure-8 and ties with NMPC on the wrist task.</strong> At full speed they reach 0.64 and 0.62&nbsp;mm near the singularity.</li>
+      <li><strong>The best plain PPO is about six times behind MPC</strong> on the figure-8, and it fails the wrist task at full speed because it chases a joint path that is too fast to follow.</li>
+      <li><strong>Residual PPO improves the controller it sits on</strong> by 5&ndash;13&nbsp;% on the figure-8, but adds error on the slow wrist runs, where that controller was already accurate.</li>
+      <li><strong>On torque control, simulated only, the order is the same:</strong> MPC 0.22&nbsp;mm, the PID and computed-torque controllers 0.53&ndash;0.56, and the two PPO versions 1.23 and 2.57.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="setup-matters">
+  <h2>Setup matters as much as the algorithm</h2>
+  <div class="prose"><p>The same MPC can look terrible or excellent depending on what it is asked to follow. Near the singularity, the raw joint path needs 1.7 times the speed limit. Give MPC a path the joints can follow, and the error drops from 15.4 to 0.64&nbsp;mm.</p></div>
+  <figure>
+    <div class="media"><video controls muted playsinline preload="none" poster="assets/media/wrist_feasible.jpg" width="1600" height="700"><source src="assets/media/wrist_feasible.mp4" type="video/mp4"></video></div>
+    <figcaption><b>Same controller, two references.</b> Simulated wrist sweep at full speed, shown four times slower and at true scale.</figcaption>
+  </figure>
+  <div class="tbl"><table>
+    <thead><tr><th>Mistake we made or tested</th><th>Before</th><th>After fixing it</th></tr></thead>
+    <tbody>
+      <tr><td>Joint path faster than the arm can move</td><td>MPC 15.4&nbsp;mm</td><td>0.64&nbsp;mm on a feasible path</td></tr>
+      <tr><td>PID-type controllers without limits built in</td><td>20&ndash;80&nbsp;mm</td><td>0.2&ndash;4.4&nbsp;mm with the shared limiter</td></tr>
+      <tr><td>Guessed sensor noise, about seven times too high</td><td>PID unstable with +2&nbsp;kg on two of three seeds</td><td>Stable with the noise measured on the arm</td></tr>
+      <tr><td>Badly scaled reward</td><td>PPO 114&nbsp;mm, not learning</td><td>4&ndash;6.6&nbsp;mm with a rescaled one</td></tr>
+      <tr><td>Reward on tool position only</td><td>PPO 6.58&nbsp;mm, joints drift</td><td>1.38&nbsp;mm when joints and velocities count too</td></tr>
+    </tbody></table></div>
+</section>
+
+<section id="robust">
+  <h2>What breaks each controller</h2>
+  <div class="prose"><p>We changed one property of the robot at a time, with no re-tuning or re-training. Darker cells mean more error.</p></div>
+  <div class="tbl heat"><table><thead><tr><th>Controller</th><th style="text-align:right">Nominal</th><th style="text-align:right">Servo twice as slow</th><th style="text-align:right">12 ms delay (normally 4)</th><th style="text-align:right">Links 20 % heavier</th><th style="text-align:right">3 kg hidden payload</th><th style="text-align:right">100&times; sensor noise</th><th style="text-align:right">Quarter control rate</th></tr></thead><tbody><tr><td><span class="key model"></span>MPC</td><td class="h" style="background:rgb(237,239,244);color:#16181d">0.23</td><td class="h" style="background:rgb(187,191,199);color:#16181d">0.71</td><td class="h" style="background:rgb(124,130,143);color:#fff">3.19</td><td class="h" style="background:rgb(222,224,230);color:#16181d">0.32</td><td class="h" style="background:rgb(203,206,213);color:#16181d">0.49</td><td class="h" style="background:rgb(191,195,203);color:#16181d">0.64</td><td class="h" style="background:rgb(169,173,183);color:#16181d">1.08</td></tr><tr><td><span class="key model"></span>Nonlinear MPC</td><td class="h" style="background:rgb(206,209,216);color:#16181d">0.46</td><td class="h" style="background:rgb(192,196,204);color:#16181d">0.63</td><td class="h" style="background:rgb(108,115,129);color:#fff">4.64</td><td class="h" style="background:rgb(208,211,217);color:#16181d">0.44</td><td class="h" style="background:rgb(208,211,217);color:#16181d">0.44</td><td class="h" style="background:rgb(182,186,195);color:#16181d">0.79</td><td class="h" style="background:rgb(157,161,172);color:#16181d">1.45</td></tr><tr><td><span class="key model"></span>PID + gravity</td><td class="h" style="background:rgb(206,209,216);color:#16181d">0.46</td><td class="h" style="background:rgb(144,149,161);color:#16181d">1.95</td><td class="h" style="background:rgb(196,200,207);color:#16181d">0.57</td><td class="h" style="background:rgb(202,205,212);color:#16181d">0.50</td><td class="h" style="background:rgb(181,185,194);color:#16181d">0.81</td><td class="h" style="background:rgb(163,167,177);color:#16181d">1.25</td><td class="h fail">Failed</td></tr><tr><td><span class="key model"></span>PID + model FF, improved</td><td class="h" style="background:rgb(196,200,207);color:#16181d">0.57</td><td class="h" style="background:rgb(212,215,221);color:#16181d">0.40</td><td class="h" style="background:rgb(161,166,176);color:#16181d">1.30</td><td class="h" style="background:rgb(198,201,209);color:#16181d">0.55</td><td class="h" style="background:rgb(202,205,212);color:#16181d">0.50</td><td class="h" style="background:rgb(191,195,203);color:#16181d">0.64</td><td class="h" style="background:rgb(204,207,214);color:#16181d">0.48</td></tr><tr><td><span class="key model"></span>PID + model FF, original</td><td class="h" style="background:rgb(199,202,209);color:#16181d">0.54</td><td class="h fail">Failed</td><td class="h fail">Failed</td><td class="h" style="background:rgb(199,202,209);color:#16181d">0.54</td><td class="h fail">Failed</td><td class="h" style="background:rgb(181,185,193);color:#16181d">0.82</td><td class="h" style="background:rgb(202,205,212);color:#16181d">0.50</td></tr><tr><td><span class="key model"></span>PID + feedforward</td><td class="h" style="background:rgb(185,189,197);color:#16181d">0.74</td><td class="h" style="background:rgb(69,76,94);color:#fff">12.26</td><td class="h" style="background:rgb(58,66,84);color:#fff">16.24</td><td class="h" style="background:rgb(179,183,192);color:#16181d">0.85</td><td class="h" style="background:rgb(69,77,94);color:#fff">12.13</td><td class="h" style="background:rgb(173,178,187);color:#16181d">0.97</td><td class="h" style="background:rgb(177,181,190);color:#16181d">0.89</td></tr><tr><td><span class="key hybrid"></span>Residual PPO</td><td class="h" style="background:rgb(201,204,212);color:#16181d">0.51</td><td class="h fail">Failed</td><td class="h" style="background:rgb(204,207,214);color:#16181d">0.48</td><td class="h" style="background:rgb(203,206,213);color:#16181d">0.49</td><td class="h" style="background:rgb(193,196,204);color:#16181d">0.62</td><td class="h" style="background:rgb(181,185,193);color:#16181d">0.82</td><td class="h na">n/a</td></tr><tr><td><span class="key learned"></span>PPO</td><td class="h" style="background:rgb(158,163,174);color:#16181d">1.39</td><td class="h" style="background:rgb(81,89,105);color:#fff">8.96</td><td class="h" style="background:rgb(134,139,152);color:#fff">2.51</td><td class="h" style="background:rgb(135,141,153);color:#16181d">2.41</td><td class="h" style="background:rgb(87,94,110);color:#fff">7.84</td><td class="h" style="background:rgb(151,156,167);color:#16181d">1.64</td><td class="h na">n/a</td></tr><tr><td><span class="key learned"></span>SAC</td><td class="h" style="background:rgb(76,83,100);color:#fff">10.31</td><td class="h" style="background:rgb(61,68,86);color:#fff">15.03</td><td class="h" style="background:rgb(77,84,101);color:#fff">10.12</td><td class="h" style="background:rgb(77,84,101);color:#fff">10.00</td><td class="h" style="background:rgb(65,73,90);color:#fff">13.42</td><td class="h" style="background:rgb(76,83,100);color:#fff">10.26</td><td class="h na">n/a</td></tr></tbody></table></div>
+  <p class="cap">RMS error in mm on the figure-8 at full speed, velocity interface, three held-out robots and three seeds. The learned controllers only run at the rate they were trained for. &ldquo;Improved&rdquo; PID + model feedforward adds anti-windup, which removed all its failures.</p>
+</section>
+
+<section id="learning">
+  <h2>Watching PPO learn</h2>
+  <div class="duo">
+    <figure>
+      <div class="media"><video controls muted playsinline preload="none" poster="assets/media/ppo_figure8.jpg"><source src="assets/media/ppo_figure8.mp4" type="video/mp4"></video></div>
+      <figcaption><b>Figure-8, starting from the reference velocity.</b> The untrained policy already moves, because the path's own velocity is in the command. One million steps take the error from 18.6 to 1.4&nbsp;mm.</figcaption>
+    </figure>
+    <figure>
+      <div class="media"><video controls muted playsinline preload="none" poster="assets/media/ppo_circle.jpg"><source src="assets/media/ppo_circle.mp4" type="video/mp4"></video></div>
+      <figcaption><b>Circle, from scratch.</b> Here the network produces the whole command with no help. It starts 63&nbsp;mm off and ends near 1&nbsp;mm. This earlier experiment is not part of the benchmark ranking.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="pose">
+  <h2>Moving the task somewhere new</h2>
+  <div class="prose"><p>We moved the same figure-8 to the other side of the base, around the arm's resting pose. In simulation MPC and PID did not notice: 0.19 and 0.21&nbsp;mm. Residual PPO kept working too, at 0.10&nbsp;mm. The plain PPO network we had for this test is not the one that ran on the arm, and the safety layer stopped it at both poses, so it says nothing about moving the task. We have not run this on the real arm.</p></div>
+  <figure>
+    <div class="media"><video controls muted playsinline preload="none" poster="assets/media/tuck_vs_home.jpg"><source src="assets/media/tuck_vs_home.mp4" type="video/mp4"></video></div>
+    <figcaption><b>One controller, two places.</b> Simulated MPC drawing the figure-8 around the resting pose (left) and the original start pose (right), at 0.25&times; speed.</figcaption>
+  </figure>
+</section>
+</div>
+</div>
+</main>
+<footer class="foot"><div class="wrap">
+<div><a class="brand" href="./"><svg viewBox="0 0 40 24" fill="none" aria-hidden="true"><path d="M20 12C15 5 11 3.5 8 3.5a6.5 8.5 0 0 0 0 17c3 0 7-1.500 12-8.500" stroke="#244ac4" stroke-width="3" stroke-linecap="round"/><path d="M20 12c5-7 9-8.500 12-8.500a6.500 8.500 0 0 1 0 17c-3 0-7-1.500-12-8.500" stroke="#c95414" stroke-width="3" stroke-linecap="round"/></svg>UR7e Benchmark</a><p>Final project for EECS 106A/206A at UC Berkeley, Fall 2026. A fair comparison of learned and model-based control on a real robot arm.</p><p class="by">By Ryan Salman, Marcos Gomez Villafane, Mihir Kulkarni, Maria and Tyler.</p></div>
+<div><h2>Pages</h2><ul><li><a href="./">Introduction</a></li><li><a href="design.html">Design</a></li><li><a href="implementation.html">Implementation</a></li><li><a href="results.html">Results</a></li><li><a href="conclusion.html">Conclusion</a></li><li><a href="materials.html">Materials</a></li></ul></div>
+<div><h2>Links</h2><ul><li><a href="https://github.com/mgvillafane/Benchmarking-RL-and-Model-Based-Control-for-UR7e">Website source on GitHub</a></li><li><a href="https://arxiv.org/abs/2506.17832">Leveling the Playing Field (paper)</a></li><li><a href="materials.html#media">Videos and data</a></li></ul></div>
+</div></footer>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/site.js"></script>
+</body>
+</html>
