@@ -8,6 +8,7 @@ with open(D / "residual_sac_learning.csv", "w", newline="") as f:
 E = sorted((R / "reports").glob("tracking_*/episodes.csv"))
 if E:
     with open(D / "residual_sac_runs.csv", "w", newline="") as f:
-        w = csv.writer(f); K = ["task", "seed", "case_id", "scenario", "speed", "plant_index", "failed", "ee_rmse_mm", "ee_peak_mm", "ori_rms_deg", "ppo_episode_cost"]; w.writerow(K)
+        w = csv.writer(f); K = ["case_id", "scenario", "speed", "plant_index", "failed", "ee_rmse_mm", "ee_peak_mm", "ori_rms_deg", "ppo_episode_cost"]; w.writerow(["task", "seed", "network"] + K)
         for p in E:
-            for r in csv.DictReader(open(p)): w.writerow([r[k] for k in K])
+            task, seed, net = re.fullmatch(r"tracking_(\w+)_seed(\d)_(selected|final)", p.parent.name).groups()      # selected: best on validation; final: last step
+            for r in csv.DictReader(open(p)): w.writerow([task, seed, net] + [r[k] for k in K])

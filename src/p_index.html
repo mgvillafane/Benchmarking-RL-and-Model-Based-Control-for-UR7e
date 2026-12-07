@@ -4,7 +4,7 @@
       <p class="eyebrow">UC Berkeley, EECS 106A/206A, Fall 2026</p>
       <h1>Can a <span class="c-learned">learned</span> controller beat a <span class="c-model">well-tuned</span> one?</h1>
       <p class="lead">We gave reinforcement learning and model-based control the same robot arm, the same path, the same limits and the same score. On our lab's UR7e, model predictive control followed the path to 0.10&ndash;0.16&nbsp;mm RMS. PPO, the learned controller we ran on the arm, managed 1.6&ndash;1.9&nbsp;mm.</p>
-      <div class="btns"><a class="btn" href="results.html">See the results</a><a class="btn alt" href="results.html#robot">Watch the robot runs</a></div>
+      <div class="btns"><a class="btn" href="results.html">See the results</a><a class="btn alt" href="results.html#filmed">Watch the robot runs</a></div>
     </div>
     <video class="hero-vid" autoplay muted loop playsinline poster="assets/media/hero.jpg" width="960" height="880" aria-label="Simulated UR7e arm tracing a figure-8 with its gripper">
       <source src="assets/media/hero.mp4" type="video/mp4">
@@ -17,6 +17,23 @@
   <div><dt>Model-based</dt><dd>PID, MPC, nonlinear MPC</dd></div>
   <div><dt>Learned</dt><dd>PPO, SAC, residual RL</dd></div>
 </dl></div></div>
+
+<section class="band soft" id="arm">
+  <div class="wrap split mid">
+    <div>
+      <p class="eyebrow">The robot at work</p><h2 style="margin-top:12px">Tuned in simulation, run on the arm</h2>
+      <div class="prose" style="margin-top:20px">
+        <p>On the left is our lab's UR7e, filmed while MPC traces a figure-8 with the gripper. On the right is our simulator, running the same controller on the same path.</p>
+        <p>Every controller was first tuned or trained in the simulator. Whatever reaches the arm runs the same code.</p>
+        <p><a href="results.html#filmed">More robot footage</a></p>
+      </div>
+    </div>
+    <figure>
+      <div class="media"><video controls muted loop playsinline preload="none" poster="assets/media/real_and_sim.jpg" width="1284" height="936"><source src="assets/media/real_and_sim.mp4" type="video/mp4"></video></div>
+      <figcaption>Figure-8 at 0.15&times; speed, in real time. The simulated camera is placed where the phone was.</figcaption>
+    </figure>
+  </div>
+</section>
 
 <section class="band">
   <div class="wrap">

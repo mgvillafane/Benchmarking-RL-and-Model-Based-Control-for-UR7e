@@ -8,7 +8,7 @@
       <tr><td><strong>Same information</strong></td><td>Mostly met</td><td>Same references, noise and 0.2&nbsp;s look-ahead. MPC also reads future velocities, and its servo model is exact in simulation.</td></tr>
       <tr><td><strong>Properly tuned</strong></td><td>Partly met</td><td>Model-based gains were tuned to convergence. We did not search PPO's or SAC's training settings, which favours the model-based side.</td></tr>
       <tr><td><strong>Tested on unseen robots</strong></td><td>Met</td><td>Repeating the tests on 20 robots instead of 4 left the ranking unchanged.</td></tr>
-      <tr><td><strong>Works on the real arm</strong></td><td>Partly met</td><td>Three controllers ran the figure-8, at 0.1 and 0.15&times; speed. The hard task ran only in simulation.</td></tr>
+      <tr><td><strong>Works on the real arm</strong></td><td>Partly met</td><td>Three controllers ran the figure-8, at 0.1 and 0.15&times; speed, and two of them ran it again in a second place. The hard task ran only in simulation.</td></tr>
       <tr><td><strong>Safe</strong></td><td>Met</td><td>Three early runs went wrong, and the safety layer stopped each one at the 0.15&nbsp;rad limit.</td></tr>
     </tbody></table></div>
 </section>
@@ -38,7 +38,7 @@
 <section id="flaws">
   <h2>Flaws and shortcuts</h2>
   <ul class="rows">
-    <li><h3>Slow and few robot runs</h3><p>Ten good runs on one path, at no more than 15&nbsp;% of the benchmark's full speed. The gap between controllers is large, but the sample is small.</p></li>
+    <li><h3>Slow and few robot runs</h3><p>Ten measured runs on one path, at no more than 15&nbsp;% of the benchmark's full speed. The gap between controllers is large, but the sample is small.</p></li>
     <li><h3>No outside measurement</h3><p>Tool error on the arm is computed from the joint sensors. It shows how well each controller follows its command, not the arm's absolute accuracy.</p></li>
     <li><h3>An approximate servo model</h3><p>We tuned and trained everything with an assumed servo: 20&nbsp;ms of lag and 4&nbsp;ms of delay. The step tests now suggest it is faster, but the logs, at one sample every 10&nbsp;ms, are too coarse to separate lag from delay.</p></li>
     <li><h3>Gains tuned at other rates</h3><p>MPC was tuned at 250&nbsp;Hz and ran at 100&nbsp;Hz on the arm. Re-tuned for 100&nbsp;Hz in simulation, it scored 0.30&nbsp;mm instead of 0.21.</p></li>
@@ -49,7 +49,7 @@
 <section id="next">
   <h2>With more time</h2>
   <div class="prose"><ul>
-    <li>Run residual PPO on the arm. It is the most promising learned option, and it has only been through a dry run there.</li>
+    <li>Measure residual PPO on the arm. It is the most promising learned option, and we have no error figures for it there yet.</li>
     <li>Run faster, then try the near-singular task on the real robot.</li>
     <li>Measure the tool with an external tracker.</li>
     <li>Repeat the step tests with faster logging to pin down the servo, then tune and train with the servo randomized.</li>

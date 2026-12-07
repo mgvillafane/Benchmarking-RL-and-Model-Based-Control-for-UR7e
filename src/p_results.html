@@ -1,5 +1,21 @@
+<section id="filmed">
+  <h2>The robot at work</h2>
+  <div class="prose"><p>On Dec&nbsp;6 we moved the figure-8 to the other side of the base, around the pose where the arm rests, and filmed it. MPC and PID + gravity finished it at both speeds, with the gains they had at the original place.</p></div>
+  <div class="duo">
+    <figure>
+      <div class="media"><video controls muted playsinline preload="none" poster="assets/media/robot_010.jpg" width="1284" height="936"><source src="assets/media/robot_010.mp4" type="video/mp4"></video></div>
+      <figcaption><b>At 0.1&times; speed.</b> The whole path, played twice as fast.</figcaption>
+    </figure>
+    <figure>
+      <div class="media"><video controls muted playsinline preload="none" poster="assets/media/robot_015.jpg" width="1284" height="936"><source src="assets/media/robot_015.mp4" type="video/mp4"></video></div>
+      <figcaption><b>At 0.15&times; speed.</b> The last 13 seconds, in real time.</figcaption>
+    </figure>
+  </div>
+  <p class="cap">We steadied the handheld footage on the marker under the arm. The blue line shows the motion; it is not a measurement. By eye the two controllers look the same, so the numbers below come from the arm's joint sensors, two days earlier at the original place.</p>
+</section>
+
 <section id="robot">
-  <h2>On the real arm</h2>
+  <h2>Measured on the real arm</h2>
   <div class="prose"><p>On the evening of Dec&nbsp;4 we ran MPC, PID + gravity and PPO on the lab UR7e. All ten runs finished the figure-8 without a safety stop. MPC had the smallest error every time, and PPO's was more than ten times larger.</p></div>
   <figure>
     <div class="media"><video controls muted playsinline preload="none" poster="assets/media/hardware_replay.jpg" width="1920" height="700"><source src="assets/media/hardware_replay.mp4" type="video/mp4"></video></div>
@@ -88,7 +104,7 @@
   <div class="prose"><p>What happens when the job changes after tuning or training? In simulation we moved the same figure-8 to the other side of the base, around the arm's resting pose. Then we asked for a circle, which none of these controllers had been tuned or trained on.</p>
   <p>The model-based controllers did not notice. Neither did residual PPO, because the controller underneath does most of the work. PPO on its own had only seen one path in one place, and its error more than tripled when that path moved.</p></div>
   <div class="tbl heat">%NEWPATHS%</div>
-  <p class="cap">RMS error in mm at full speed, averaged over four held-out robots. Model-based rows are medians over three tuning seeds. The learned rows are one trained network each, the only ones we had at hand; this PPO is weaker than the benchmark's median of 1.38&nbsp;mm. None of this has run on the real arm.</p>
+  <p class="cap">RMS error in mm at full speed, averaged over four held-out robots. Model-based rows are medians over three tuning seeds. The learned rows are one trained network each, the only ones we had at hand; this PPO is weaker than the benchmark's median of 1.38&nbsp;mm. On the real arm, MPC and PID + gravity have run the moved figure-8 at <a href="#filmed">0.1 and 0.15&times; speed</a>.</p>
   <figure>
     <div class="media"><video controls muted playsinline preload="none" poster="assets/media/new_pose.jpg" width="1600" height="700"><source src="assets/media/new_pose.mp4" type="video/mp4"></video></div>
     <figcaption><b>The moved figure-8.</b> MPC stays on the path. PPO drifts off it and tilts the gripper. Simulated at full speed on one held-out robot, shown two times slower and at true scale.</figcaption>
