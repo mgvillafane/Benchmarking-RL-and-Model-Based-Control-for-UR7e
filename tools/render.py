@@ -153,5 +153,33 @@ def still(test=False):
     px = {k: (st.project(v[None], camera(*cam))[0][:2] / st.ss / np.array([w, h])).round(4).tolist() for k, v in pts.items()}
     json.dump(px, open(W / "arm_still.json", "w")); print(px)
 
+TCAM = ((-0.095, -0.36, 0.335), 102, -8, 1.02)
+def unsmudge(im):
+    """Clear the floor shading left at the horizon, right of the arm."""
+    A = np.asarray(im).copy(); R = A[:, int(0.76 * A.shape[1]):]; R[R.min(-1) > 190] = 255; return Image.fromarray(A)
+def tuck(test=False):
+    """MPC and PPO on the moved figure-8 (rollouts saved by exp/tuck_roll.py)."""
+    Z = np.load(W.parent / "exp/tuck_roll.npz"); fps, slow = 25, 2.0; w, h = 800, 560; tk = []
+    T = Z["mpc_t"]; times = np.arange(0, T[-1], 1 / (fps * slow)); S = (("mpc", "MPC", BLUE), ("ppo", "PPO (learned)", ORANGE))
+    for key, _, col in S:
+        q, P, R = Z[key + "_q"], Z[key + "_tcp"], Z[key + "_ref"]
+        for n, tn in enumerate(times):
+            k = int(np.searchsorted(T, tn).clip(0, len(T) - 1))
+            tk.append((f"{FR}/tk_{key}_{n:04d}.png", w, h, q[k], TCAM, [(R[::10], GREY, 2.4, .95, False), (P[:k + 1:5], col, 3.4, .95, False)], [(P[k], col, 5)]))
+    N = len(times); sel = [N - 60, 2 * N - 60] if test else range(len(tk)); run([tk[i] for i in sel], 2)
+    f1, f2, f3 = font("seguisb.ttf", 32), font("consola.ttf", 22), font("segoeui.ttf", 19)
+    def compose(n):
+        im = Image.new("RGB", (2 * w, h + 140), "white"); dr = ImageDraw.Draw(im); k = int(np.searchsorted(T, times[n]).clip(0, len(T) - 1))
+        for c, (key, lab, col) in enumerate(S):
+            im.paste(unsmudge(contact(Image.open(f"{FR}/tk_{key}_{n:04d}.png"), TCAM, w, h)), (c * w, 90)); err = 1e3 * np.linalg.norm(Z[key + "_tcp"][k] - Z[key + "_ref"][k])
+            dr.rectangle([c * w + 36, 40, c * w + 44, 78], fill=col); dr.text((c * w + 60, 34), lab, font=f1, fill=INK)
+            s = f"{err:.1f} mm"; tw = dr.textlength(s, font=f2); dr.text(((c + 1) * w - 40 - tw, 46), s, font=f2, fill=(91, 98, 110))
+        dr.line([(w, 30), (w, h + 70)], fill=(225, 229, 235), width=2)
+        dr.text((36, h + 104), "Simulation, figure-8 moved to the resting pose, full speed shown 2x slower. True scale. Grey: target path.", font=f3, fill=(91, 98, 110))
+        return im
+    if test: compose(N - 60).save(W / "tuck_test.png"); return
+    last = compose(N - 1)
+    encode(itertools.chain((compose(n) for n in range(N)), [last] * (fps * 2)), str(W / "new_pose.mp4"), fps, 21); last.save(W / "new_pose_poster.png")
+
 if __name__ == "__main__":
-    {"hero": hero, "replay": replay, "wrist": wrist, "still": still}[JOB]("test" in sys.argv[4:])
+    {"hero": hero, "replay": replay, "wrist": wrist, "still": still, "tuck": tuck}[JOB]("test" in sys.argv[4:])

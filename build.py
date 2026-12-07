@@ -135,6 +135,7 @@ wcsv("benchmark.csv", ["task", "load", "controller", "rmse_mm_0.25x", "rmse_mm_0
 for f in ("new_paths.csv",): shutil.copy(DATA / f, A / "data" / f)
 
 # ---------- media ----------
+for f in (A / "media").iterdir(): f.unlink()
 for f in (W / "media").iterdir(): shutil.copy(f, A / "media" / f.name)
 
 # ---------- pages ----------

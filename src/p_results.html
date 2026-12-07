@@ -90,7 +90,7 @@
   <div class="tbl heat">%NEWPATHS%</div>
   <p class="cap">RMS error in mm at full speed, averaged over four held-out robots. Model-based rows are medians over three tuning seeds. The learned rows are one trained network each, the only ones we had at hand; this PPO is weaker than the benchmark's median of 1.38&nbsp;mm. None of this has run on the real arm.</p>
   <figure>
-    <div class="media"><video controls muted playsinline preload="none" poster="assets/media/tuck_vs_home.jpg"><source src="assets/media/tuck_vs_home.mp4" type="video/mp4"></video></div>
-    <figcaption><b>One controller, two places.</b> Simulated MPC drawing the figure-8 around the resting pose (left) and the original start pose (right), at 0.25&times; speed.</figcaption>
+    <div class="media"><video controls muted playsinline preload="none" poster="assets/media/new_pose.jpg" width="1600" height="700"><source src="assets/media/new_pose.mp4" type="video/mp4"></video></div>
+    <figcaption><b>The moved figure-8.</b> MPC stays on the path. PPO drifts off it and tilts the gripper. Simulated at full speed on one held-out robot, shown two times slower and at true scale.</figcaption>
   </figure>
 </section>
