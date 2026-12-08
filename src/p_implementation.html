@@ -64,12 +64,72 @@
       <tr><td><code>ppo/</code>, <code>sac/</code>, <code>residual_ppo/</code>, <code>residual_sac/</code></td><td>Training, checkpoint selection and evaluation of the learned controllers</td></tr>
       <tr><td><code>ros2/pid_gravity_control</code></td><td>The ROS&nbsp;2 package that runs any of them on the arm</td></tr>
     </tbody></table></div>
+</section>
 
-  <h3>The ROS 2 node</h3>
+<section id="communication">
+  <h2>How the controller talks to the robot</h2>
   <div class="prose">
-    <p>The node subscribes to <code>/joint_states</code>, puts the joints in the right order, asks the controller for a command, passes it through the safety layer, and publishes joint velocities to <code>/forward_velocity_controller/commands</code>. Trained policies are exported to plain NumPy, so the lab computer does not need PyTorch.</p>
-    <p>The launch file starts the node with its configuration and exposes four arguments: the controller, the task, the speed, and <code>dry_run</code>. Dry run is on by default: it computes and logs everything but sends nothing to the arm.</p>
+    <p>The controller never talks to the robot directly. Whether it is PID, MPC or a neural network, it is a Python object inside one ROS&nbsp;2 node that we wrote, <code>/pid_gravity_hardware</code>. Every 10&nbsp;ms the node hands it the latest joint reading and the planned path, and gets six joint speeds back. The node checks them and sends them to Universal Robots' ROS&nbsp;2 driver, which passes them on to the arm.</p>
+    <p>The node and the driver share three kinds of connection. A <strong>topic</strong> is a stream: joint readings come in on one and commands go out on another. A <strong>service</strong> is a request with one answer, which we use to change what drives the arm. An <strong>action</strong> is a longer job that reports back when it is done, which we use for the move to the start.</p>
   </div>
+
+  <figure class="chart comm" data-comm>
+    <div class="chart-head"><h3>One run, message by message</h3><button class="trace-play" type="button">Pause</button></div>
+    <div class="controls">
+      <fieldset class="seg"><legend>Phase</legend><div>
+        <label><input type="radio" name="ph" value="move"><span>Move</span></label><label><input type="radio" name="ph" value="switch"><span>Switch</span></label><label><input type="radio" name="ph" value="track" checked><span>Track</span></label><label><input type="radio" name="ph" value="stop"><span>Stop</span></label><label><input type="radio" name="ph" value="stall"><span>Stall</span></label></div></fieldset>
+      <fieldset class="seg"><legend>Controller</legend><div>
+        <label><input type="radio" name="who" value="MPC" checked><span>MPC</span></label><label><input type="radio" name="who" value="PID"><span>PID + gravity</span></label><label><input type="radio" name="who" value="PPO"><span>PPO</span></label></div></fieldset>
+    </div>
+    <ol class="comm-say">
+      <li data-ph="move"><b>Move to the start.</b> The node sends one goal, the start pose. The driver's trajectory controller takes the arm there over at least 3&nbsp;seconds and reports back when it is done.</li>
+      <li data-ph="switch"><b>Switch.</b> Only one controller may drive the joints. The node asks the controller manager to turn the trajectory controller off and the velocity controller on. From then on the arm follows the speeds we stream.</li>
+      <li data-ph="track" class="on"><b>Track.</b> Every 10&nbsp;ms the node takes the latest reading, asks the controller, limits the answer and sends it. The arm keeps following the last command until the next one arrives. <span data-who="MPC" class="on">MPC needs about 1.9&nbsp;ms to solve for its answer.</span> <span data-who="PID">PID + gravity needs about 0.2&nbsp;ms.</span> <span data-who="PPO">PPO's network needs about 0.6&nbsp;ms and runs every second step. In between, its last answer goes through the limits again.</span></li>
+      <li data-ph="stop"><b>Stop.</b> At the end of the path, after Ctrl-C or after a failed check, the node sends zero speed five times, 20&nbsp;ms apart. Then it saves the log and hands the arm back to the trajectory controller.</li>
+      <li data-ph="stall"><b>If the controller stalls.</b> The velocity controller would keep applying the last command. So a second thread, the watchdog, sends zeros after 50&nbsp;ms without a new one. If the controller wakes up later, its command is refused and the run ends.</li>
+    </ol>
+    <div class="comm-fig">%COMM%</div>
+    <div class="legend comm-key" aria-hidden="true"><span><i class="m r"></i>Joint reading</span><span><i class="m c"></i>Speed command</span><span><i class="m z"></i>Zero speed</span><span><i class="m q"></i>Request or answer</span></div>
+    <div class="comm-strip"></div>
+    <div class="comm-vals"><table><thead><tr><th><span class="vh">Value</span></th><th>Base</th><th>Shoulder</th><th>Elbow</th><th>Wrist 1</th><th>Wrist 2</th><th>Wrist 3</th></tr></thead><tbody></tbody></table></div>
+    <figcaption>Compute times and joint values in Track are from the robot logs of Dec&nbsp;4, 12&nbsp;seconds into a run at 0.1&times;, slowed down 450 times. Stop and Stall replay the node's rules with the same values. How long a message takes to travel is drawn so you can see it, not measured.</figcaption>
+  </figure>
+
+  <h3>What the controller gets and gives</h3>
+  <div class="prose"><p>Tuning and training are over before the run, and nothing learns on the robot. At start-up the node plans the path and loads the controller named on the command line from a file.</p></div>
+  <div class="tbl stack"><table>
+    <thead><tr><th>Controller</th><th>Loaded from</th><th>Reads</th><th>Answers</th></tr></thead>
+    <tbody>
+      <tr><td><span class="key model"></span>PID&nbsp;+&nbsp;gravity</td><td>Tuned gains in a JSON file</td><td>Joint angles and speeds, the path now</td><td>Six joint speeds, every 10&nbsp;ms</td></tr>
+      <tr><td><span class="key model"></span>MPC</td><td>Tuned weights in a JSON file</td><td>Joint angles and speeds, the next 0.2&nbsp;s of the path, the command that was really sent last</td><td>Six joint speeds, every 10&nbsp;ms</td></tr>
+      <tr><td><span class="key learned"></span>PPO</td><td>Network weights exported to NumPy, so the lab computer needs no PyTorch</td><td>90 numbers: 12 errors, 12 joint angles and speeds, 60 for the next 0.2&nbsp;s of the path, 6 for its own last answer</td><td>Six numbers from &minus;1 to 1, every 20&nbsp;ms. Each shifts the path's joint speed by up to 0.5&nbsp;rad/s</td></tr>
+    </tbody></table></div>
+  <div class="prose"><p>The node also translates. The driver lists the joints in its own order, so the node sorts them by name. On Dec&nbsp;4 the base joint read one full turn more than in simulation, so the node subtracted that turn from every reading. Without this, the network would see angles it was never trained on.</p></div>
+
+  <h3>The nodes</h3>
+  <div class="prose"><p>With the driver running, the lab computer lists 25 nodes besides ours. A run talks to four of them.</p></div>
+  <div class="tbl stack"><table>
+    <thead><tr><th>Node</th><th>Part of</th><th>Job</th></tr></thead>
+    <tbody>
+      <tr><td><code>/pid_gravity_hardware</code></td><td>Ours</td><td>Holds the controller, the safety layer, the watchdog and the order of the run</td></tr>
+      <tr><td><code>/joint_state_broadcaster</code></td><td>UR&nbsp;driver</td><td>Publishes the joint angles and speeds it gets from the arm</td></tr>
+      <tr><td><code>/forward_velocity_controller</code></td><td>UR&nbsp;driver</td><td>Passes our joint speeds to the arm, and keeps applying the last ones</td></tr>
+      <tr><td><code>/scaled_joint_trajectory_controller</code></td><td>UR&nbsp;driver</td><td>Moves the arm to a pose in a given time; on by default</td></tr>
+      <tr><td><code>/controller_manager</code></td><td>UR&nbsp;driver</td><td>Turns the driver's controllers on and off</td></tr>
+    </tbody></table></div>
+
+  <h3>The messages</h3>
+  <div class="tbl stack"><table>
+    <thead><tr><th>Name</th><th>Kind and type</th><th>How often</th><th>Content</th></tr></thead>
+    <tbody>
+      <tr><td><code>/joint_states</code></td><td>Topic, <code>sensor_msgs/JointState</code></td><td>500 a second</td><td>Angle and speed of each joint</td></tr>
+      <tr><td><code>/forward_velocity_controller/commands</code></td><td>Topic, <code>std_msgs/Float64MultiArray</code></td><td>100 a second</td><td>Six joint speeds in rad/s</td></tr>
+      <tr><td><code>/scaled_joint_trajectory_controller/follow_joint_trajectory</code></td><td>Action, <code>control_msgs/FollowJointTrajectory</code></td><td>Once, before the run</td><td>The start pose and the time to get there</td></tr>
+      <tr><td><code>/controller_manager/switch_controller</code></td><td>Service, called with <code>ros2 control switch_controllers</code></td><td>Before and after the run</td><td>Which controller to turn off and which to turn on</td></tr>
+    </tbody></table></div>
+
+  <h3>Starting it</h3>
+  <div class="prose"><p>The launch file starts our node with its configuration and takes four arguments: the controller, the task, the speed, and <code>dry_run</code>. Dry run is on by default: the node reads the joints, computes and logs everything, but sends nothing to the arm.</p></div>
 <pre><code><span class="c"># terminal 1: connect to the arm (course driver)</span>
 ros2 run ur7e_utils enable_comms
 
@@ -80,10 +140,14 @@ ros2 launch pid_gravity_control hardware.launch.py
 ros2 run pid_gravity_control hardware_node --ros-args \
   -p controller:="MPC (feasible ref)" -p task:=figure8 -p speed:=0.1 \
   -p rate_hz:=100.0 -p gains_file:=$UR7E_BENCH_ROOT/results/tuned_gains_velocity_dr.json \
-  -p dry_run:=false</code></pre>
+  -p dry_run:=false
+
+<span class="c"># watch the messages from another terminal</span>
+ros2 topic hz /joint_states
+ros2 topic echo /forward_velocity_controller/commands</code></pre>
 
   <h3>The safety layer</h3>
-  <div class="prose"><p>It is the same for every controller, and it does not trust any of them.</p></div>
+  <div class="prose"><p>It sits between every controller and the robot, it is the same for all of them, and it does not trust any of them.</p></div>
   <div class="tbl"><table>
     <thead><tr><th>Check</th><th>Limit</th><th>What happens</th></tr></thead>
     <tbody>
@@ -92,8 +156,9 @@ ros2 run pid_gravity_control hardware_node --ros-args \
       <tr><td>Joint tracking error</td><td>0.15&nbsp;rad</td><td>Stop</td></tr>
       <tr><td>Age of the joint reading</td><td>100&nbsp;ms</td><td>Stop</td></tr>
       <tr><td>Late control loop, invalid number</td><td>Repeatedly late, or any</td><td>Stop</td></tr>
-      <tr><td>Stalled program</td><td>50&nbsp;ms without a command</td><td>A watchdog thread sends zeros</td></tr>
+      <tr><td>Stalled program</td><td>50&nbsp;ms without a command</td><td>The watchdog sends zeros</td></tr>
     </tbody></table></div>
+  <div class="prose"><p>So the robot does not always get what the controller asked for. In the 0.1&times; runs on Dec&nbsp;4, the limit on changes altered PPO's command by more than 0.01&nbsp;rad/s in %LIM_PPO% of the steps, and PID + gravity's in %LIM_PID%. For MPC, which plans within limits of its own, it %LIM_MPC%. Switch the controller in the figure above to compare what was asked for with what was sent.</p></div>
 </section>
 
 <section id="run">

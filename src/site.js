@@ -281,4 +281,177 @@
   var A = $("[data-aborts]");
   if (A && D.aborts) linePlot(A, { ms: 3000, w: 900, h: 300, right: 66, label: "Largest joint error over time for three runs on December 3, each stopped by the 0.15 rad guard", x: [0, 10], y: [0, 0.17], xt: [0, 2, 4, 6, 8, 10], yt: [0, 0.05, 0.1, 0.15], unit: "rad", guard: { y: 0.15, text: "" },
     lines: D.aborts.map(function (q, i) { return { name: "run " + (i + 1), x: q.t, y: q.e, color: "var(--model)", w: 2, end: "Run " + (i + 1), dy: 16 }; }) });
+
+  /* ---------- one run, message by message ----------
+     Each phase is a script in seconds on screen: messages that travel along an edge, boxes that light up, and a strip with the real time scale.
+     Everything is drawn from (phase, controller, time), so pausing and switching always show a consistent picture. */
+  var Q = $("[data-comm]");
+  if (Q && D.comm) (function () {
+    var SLOW = 0.45;                                                     // Track: seconds on screen per millisecond
+    var NAME = { MPC: ["MPC", "MPC"], PID: ["PID + gravity", "PID + g"], PPO: ["PPO", "PPO"] };
+    var SEEN = ["js1", "jsb", "js2", "read", "bot"], ZERO = ["cmd", "fvc", "out"];
+    var USES = {
+      move: SEEN.concat("run", "act", "jtc", "drv"), "switch": SEEN.concat("run", "srv", "cm", "cm1", "cm2", "jtc", "fvc"),
+      track: SEEN.concat(ZERO, "in1", "ctrl", "in2", "safe", "run"), stop: SEEN.concat(ZERO, "in1", "ctrl", "in2", "safe", "run", "zero", "srv", "cm", "cm1", "cm2", "jtc"), stall: SEEN.concat(ZERO, "in1", "ctrl", "in2", "safe", "wdog", "wd")
+    };
+    var maps = $$(".comm-map", Q), btn = $(".trace-play", Q), box = $(".comm-strip", Q), body = $(".comm-vals tbody", Q);
+    var phase = "track", who = "MPC", t = 0, lap = 0, on = false, tour = true, last = 0, near = false, script, map, P, E, pool, layer, strip = {}, shown = [];
+
+    /* the table of values */
+    var rows = [0, 1, 2].map(function () { var r = el("tr"), h = el("th"); h.scope = "row"; r.appendChild(h); for (var i = 0; i < 6; i++) r.appendChild(el("td")); body.appendChild(r); return r; });
+    function label(i, long, short) { var h = rows[i].firstChild; h.textContent = ""; h.appendChild(el("span", "lg", long)); h.appendChild(el("span", "sh", short)); }
+    function put(i, key, v) {
+      if (shown[i] === key) return; var fresh = shown[i] !== undefined && on && !calm; shown[i] = key;
+      $$("td", rows[i]).forEach(function (c, j) {
+        c.textContent = v ? (Math.abs(v[j]) < 0.0005 ? "0.000" : v[j].toFixed(3).replace("-", "−")) : "–";
+        if (fresh && v && c.animate) c.animate([{ backgroundColor: i ? "var(--w)" : "#e3e7ee" }, { backgroundColor: "transparent" }], { duration: 700 });
+      });
+    }
+
+    /* ---------- the scripts ---------- */
+    function write() {
+      var d = D.comm[who], S = { len: 8, msg: [], lit: [], jtc: function () { return false; }, fvc: function () { return true; }, bars: [] };
+      function go(e, a, b, k, back) { S.msg.push({ e: e, a: a, b: b, k: k, back: back }); }
+      function lit(p, a, b) { S.lit.push([p, a, b]); }
+      function readings(step, len) { for (var T = 0; T < len + 0.9; T += step) { go("js1", T - 0.9, T - 0.62, "r"); go("js2", T - 0.55, T, "r"); if (step > 0.5) lit("read", T, T + 0.25); } }
+      function sample(n) { return { read: d.read[(n + 8) % 8], asked: d.asked[(n + 8) % 8], sent: d.sent[(n + 8) % 8] }; }
+      if (phase === "move") {
+        S.len = 7.4; S.range = [-0.45, 3.45]; S.ticks = [0, 1, 2, 3]; S.unit = " s"; S.at = function (s) { return (s - 1.5) / 3.6 * 3; };
+        S.jtc = function () { return true; }; S.fvc = function () { return false; }; readings(0.35, S.len);
+        lit("run", 0.1, 0.7); go("act", 0.4, 1.5, "q"); lit("jtc", 1.5, 5.1); for (var u = 1.7; u < 5; u += 0.35) go("drv", u, u + 0.28, "g"); go("act", 5.2, 6.3, "q", true); lit("run", 6.3, 7);
+        S.swing = function (s) { var x = Math.max(0, Math.min(1, (s - 1.7) / 3.4)); return 1 - x * x * (3 - 2 * x); };
+        S.bars = [[0, -0.45, 3.45, "flat", "500 readings a second"], [2, 0, null, "q", "Goal"], [2, 3, null, "q", "Done"], [3, 0, 3, "ink", "Trajectory controller moves the arm"]];
+        S.vals = function () { return ["goal", d.goal, "", null, "", null]; };
+      } else if (phase === "switch") {
+        S.len = 5.6; S.range = [0, 4.6]; S.ticks = []; S.unit = ""; S.at = function (s) { return s; };
+        S.jtc = function (s) { return s < 2.3; }; S.fvc = function (s) { return s >= 2.3; }; readings(0.35, S.len);
+        lit("run", 0.1, 0.7); go("srv", 0.4, 1.5, "q"); lit("cm", 1.5, 2.7); go("cm1", 1.8, 2.3, "q"); go("cm2", 1.8, 2.3, "q"); lit("jtc", 2.3, 2.7); lit("fvc", 2.3, 2.9); go("srv", 2.8, 3.9, "q", true); lit("run", 3.9, 4.6);
+        S.bars = [[0, 0, 4.6, "flat", "500 readings a second"], [2, 0.4, null, "q", "Request"], [2, 3.9, null, "q", "Done"], [3, 0, 2.28, "ink", "Trajectory controller"], [3, 2.32, 4.6, "fam", "Velocity controller"]];
+        S.vals = function () { return ["first", d.first, "", null, "", null]; };
+      } else if (phase === "track") {
+        S.len = 20 * SLOW; S.range = [0, 20]; S.ticks = [0, 5, 10, 15, 20]; S.unit = " ms"; S.at = function (s) { return s / SLOW; }; readings(2 * SLOW, S.len);
+        for (var j = 0; j <= 10; j++) { go("out", (2 * j + 1) * SLOW, (2 * j + 1) * SLOW + 0.28, "c"); S.bars.push([0, 2 * j, null, "r"]); }
+        var n0 = 2 * lap, steps = [0, 1].map(function (k) {
+          var ms = d.ms[(n0 + k) % 8], s = 10 * k * SLOW, c = ms * SLOW;
+          if (ms) { go("in1", s - 0.1, s + 0.12, "r"); lit("ctrl", s, s + Math.max(c, 0.22)); go("in2", s + c, s + c + 0.2, "c"); S.bars.push([1, 10 * k, 10 * k + ms, "fam", ms.toFixed(1) + " ms", true]); }
+          else S.bars.push([1, 10 * k, null, "note", "Holds its last answer", "Holds"]);
+          lit("safe", s + c + 0.1, s + c + 0.45); go("cmd", s + c + 0.25, s + c + 1.05, "c"); lit("fvc", s + c + 1.05, s + c + 1.35);
+          S.bars.push([2, 10 * k + ms, null, "c"], [3, 10 * k + ms + 0.06, 10 * (k + 1) + (k ? 10 : d.ms[(n0 + 1) % 8]) - 0.06, k ? "fam" : "fam2", "Command " + (k + 1)]);
+          return [s, s + c, s + c + 0.25];
+        });
+        S.bars.push([3, 0, d.ms[n0 % 8] - 0.06, "fam", ""]);
+        S.vals = function (s) { var r = []; ["read", "asked", "sent"].forEach(function (q, i) { var n = n0 - 1 + (s >= steps[0][i]) + (s >= steps[1][i]); r.push(q + n % 8 + (n < 0), sample(n)[q]); }); return r; };
+      } else {
+        var stop = phase === "stop", K = stop ? 0.05 : 0.09, x0 = stop ? -22 : -14, x1 = stop ? 104 : 78, at = function (x) { return (x - x0) * K; }, c = Math.max.apply(null, d.ms), cut = stop ? 0 : 50, x;
+        S.range = [x0, x1]; S.ticks = stop ? [0, 40, 80] : [0, 25, 50, 75]; S.unit = " ms"; S.at = function (s) { return x0 + s / K; }; S.len = stop ? 10 : 9.8;
+        readings(2 * K, S.len); for (x = x0 + (x0 % 2 ? 1 : 0); x <= x1; x += 2) S.bars.push([0, x, null, "r"]);
+        var off = at(cut) + 0.7; for (var v = 0; v < (stop ? 7.2 : S.len); v += 0.2) go("out", v, v + 0.28, v >= off ? "z" : "c");
+        [-20, -10, 0].forEach(function (x) { if (x < x0 || (stop && x === 0)) return; go("cmd", at(x), at(x) + 0.7, "c"); lit("ctrl", at(x - c), at(x)); lit("safe", at(x), at(x) + 0.3); S.bars.push([1, Math.max(x0, x - c), x, "fam", ""], [2, x, null, "c"]); });
+        S.bars.push([3, x0, cut - 0.3, "fam", stop ? "Last command" : "Last command, still applied"], [3, cut + 0.3, x1, "zero", "Zero speed"]);
+        if (stop) {
+          [0, 20, 40, 60, 80].forEach(function (x) { go("zero", at(x) - 0.25, at(x) + 0.7, "z"); lit("run", at(x) - 0.25, at(x) + 0.15); S.bars.push([2, x, null, "z"]); });
+          lit("run", 6.1, 6.7); go("srv", 6.3, 7.1, "q"); lit("cm", 7.1, 7.9); go("cm1", 7.2, 7.5, "q"); go("cm2", 7.2, 7.5, "q"); lit("jtc", 7.5, 8.1); go("srv", 7.9, 8.7, "q", true); lit("run", 8.7, 9.3);
+          S.jtc = function (s) { return s >= 7.5; }; S.fvc = function (s) { return s < 7.5; };
+        } else {
+          S.stuck = at(10 - c); S.bars.push([1, 10 - c, x1, "stuck", "No answer"], [2, 50, null, "z", "Zeros from the watchdog", "Zeros"]); lit("wdog", at(49), S.len); go("wd", at(50), at(50) + 0.7, "z");
+        }
+        S.vals = function (s) { var y = sample(3), z = s >= at(cut); return ["read3", y.read, z && stop ? "" : "asked3", z && stop ? null : y.asked, z ? "zero" : "sent3", z ? [0, 0, 0, 0, 0, 0] : y.sent]; };
+      }
+      script = S; shown.length = 3;
+      label(0, phase === "move" ? "Goal, rad" : "Joint reading, rad", phase === "move" ? "Goal" : "Read"); label(1, "Controller asks for, rad/s", "Asked"); label(2, "Node sends, rad/s", "Sent");
+    }
+
+    /* ---------- the strip: what happens when ---------- */
+    function drawStrip() {
+      var W = Math.max(230, box.clientWidth), small = W < 560, L = small ? 78 : 128, R = 10, H = 30, S = script, r0 = S.range[0], r1 = S.range[1], top = 6, bot = top + 4 * H;
+      function X(x) { return L + (Math.max(r0, Math.min(r1, x)) - r0) / (r1 - r0) * (W - L - R); }
+      box.textContent = ""; var s = svg("svg", { viewBox: "0 0 " + W + " " + (bot + 24), "aria-hidden": "true" }, box);
+      (small ? ["Readings", "Controller", "Messages", "Arm follows"] : ["Readings in", "Controller", "Messages out", "Arm follows"]).forEach(function (n, i) {
+        var y = top + i * H + H / 2; svg("text", { x: 0, y: y + 4 }, s).textContent = n; svg("line", { x1: L, x2: W - R, y1: y, y2: y, "class": "gr" }, s);
+      });
+      S.ticks.forEach(function (v, i) {
+        var end = i === S.ticks.length - 1, x = svg("text", { x: X(v), y: bot + 17, "text-anchor": "middle", "class": "ax" }, s); x.textContent = v + (end ? S.unit : ""); svg("line", { x1: X(v), x2: X(v), y1: top, y2: bot, "class": "gr" }, s);
+        if (X(v) + x.getComputedTextLength() / 2 > W) { x.setAttribute("x", W); x.setAttribute("text-anchor", "end"); }
+      });
+      if (!S.ticks.length) svg("text", { x: L, y: bot + 17, "class": "ax" }, s).textContent = "Order only, not to scale";
+      S.bars.forEach(function (b) {
+        var y = top + b[0] * H + H / 2, x = X(b[1]), k = b[3], w, tx;
+        if (b[2] != null) {
+          w = Math.max(1.5, X(b[2]) - x); svg("rect", { x: x, y: y - 9, width: w, height: 18, rx: Math.min(3, w / 3), "class": "b-" + k }, s);
+          if (b[4]) { tx = svg("text", b[5] ? { x: x + w + 6, y: y + 4 } : { x: x + 8, y: y + 4, "class": "in-" + k }, s); tx.textContent = b[4]; if (!b[5] && tx.getComputedTextLength() > w - 12) tx.textContent = phase === "move" || phase === "switch" ? (w > 80 ? b[4].split(" ")[0] : "") : w > 100 ? "Last command" : ""; }
+        } else {
+          if (k !== "note") mark(svg("path", {}, s), k, k === "r" ? (W / (r1 - r0) > 14 ? 4 : small ? 1.4 : 2.4) : 5.5).setAttribute("transform", "translate(" + x + " " + y + ")");
+          if (b[4]) { tx = svg("text", { x: x + (k === "note" ? 0 : 11), y: y + 4 }, s); tx.textContent = b[4]; if (x + 11 + tx.getComputedTextLength() > W) { if (b[5]) tx.textContent = b[5]; else { tx.setAttribute("x", x - 10); tx.setAttribute("text-anchor", "end"); } } }
+        }
+      });
+      strip.X = X; strip.end = W - R + 6;
+      strip.veil = svg("rect", { y: top, height: bot - top, "class": "veil" }, s); strip.hair = svg("line", { y1: top - 4, y2: bot + 3, "class": "hair" }, s);
+    }
+    function mark(n, k, r) {
+      if (n.kind === k + r) return n; n.kind = k + r;
+      n.setAttribute("class", "mk mk-" + k);
+      n.setAttribute("d", k === "q" ? "M" + -r + " " + -r + "h" + 2 * r + "v" + 2 * r + "h" + -2 * r + "Z" : "M" + -r + " 0a" + r + " " + r + " 0 1 0 " + 2 * r + " 0a" + r + " " + r + " 0 1 0 " + -2 * r + " 0"); return n;
+    }
+
+    /* ---------- one frame ---------- */
+    function choose() {                                                  // the wide or the stacked drawing, whichever is on show
+      var m = maps.filter(function (x) { return x.getBoundingClientRect().width > 0; })[0] || maps[0]; if (m === map) return;
+      map = m; P = {}; E = {}; pool = []; layer = $(".dots-layer", m); layer.textContent = "";
+      $$("[data-p]", m).forEach(function (n) { P[n.getAttribute("data-p")] = n; });
+      $$("[data-e]", m).forEach(function (n) { var id = n.getAttribute("data-e"), go = $("[data-go=" + id + "]", m) || n; E[id] = { n: n, go: go, len: go.getTotalLength() }; });
+    }
+    function dress() {                                                   // what changes with the phase, not with time
+      var uses = USES[phase], i = { move: 0, "switch": 1, track: 2, stop: 3, stall: 2 }[phase];
+      Q.setAttribute("data-fam", who === "PPO" ? "learned" : "model");
+      for (var p in P) P[p].classList.toggle("off", uses.indexOf(p) < 0);
+      for (var e in E) E[e].n.classList.toggle("off", uses.indexOf(e) < 0);
+      $$("[data-l]", map).forEach(function (n) { n.classList.toggle("off", uses.indexOf(n.getAttribute("data-l")) < 0); });
+      $$("[data-step]", map).forEach(function (n) { n.classList.toggle("now", +n.getAttribute("data-step") === i); });
+      $("[data-name]", map).textContent = NAME[who][map.classList.contains("t") ? 1 : 0];
+      $$(".comm-say li", Q).forEach(function (n) { n.classList.toggle("on", n.getAttribute("data-ph") === phase); });
+      $$("[data-who]", Q).forEach(function (n) { n.classList.toggle("on", n.getAttribute("data-who") === who); });
+      $$("input[name=ph]", Q).forEach(function (n) { n.checked = n.value === phase; });
+    }
+    function swap(id, isOn) { var g = $("[data-s=" + id + "]", map); if (g && g.classList.contains("on") !== isOn) { g.classList.toggle("on", isOn); $("text", g).textContent = isOn ? "on" : "off"; } }
+    var sub0 = maps.map(function (m) { return $("[data-sub]", m).textContent; });
+    function frame(still) {
+      var S = script, used = 0, hot = {};
+      S.msg.forEach(function (m) {
+        var e = E[m.e]; if (!e || t < m.a || t >= m.b) return;
+        var u = (t - m.a) / (m.b - m.a); u = m.k === "q" ? u * u * (3 - 2 * u) : u; var p = e.go.getPointAtLength(e.len * (m.back ? 1 - u : u)), n = pool[used] || (pool[used] = svg("path", {}, layer)); used++;
+        mark(n, m.k, m.e === "js1" || m.e === "out" || m.e === "drv" || m.e === "in1" || m.e === "in2" ? 3.6 : m.k === "r" && phase !== "track" ? 3.6 : 5.5); n.setAttribute("transform", "translate(" + p.x.toFixed(1) + " " + p.y.toFixed(1) + ")"); n.style.display = "";
+      });
+      for (var i = used; i < pool.length; i++) pool[i].style.display = "none";
+      S.lit.forEach(function (l) { if (t >= l[1] && t < l[2]) hot[l[0]] = 1; });
+      for (var p in P) P[p].classList.toggle("lit", !!hot[p] && !still);
+      var stuck = S.stuck != null && (t >= S.stuck || still); P.ctrl.classList.toggle("stuck", stuck); var sub = $("[data-sub]", map), say = stuck ? "No answer" : sub0[maps.indexOf(map)]; if (sub.textContent !== say) sub.textContent = say;
+      swap("jtc", S.jtc(still ? 1e3 : t)); swap("fvc", S.fvc(still ? 1e3 : t));
+      var a = S.swing && !still ? S.swing(t) : 0; $("[data-arm='1']", map).setAttribute("transform", "rotate(" + -22 * a + " 0 -14)"); $("[data-arm='2']", map).setAttribute("transform", "rotate(" + 58 * a + " 0 -92)");
+      var h = strip.X(S.at(t)); strip.veil.setAttribute("x", h); strip.veil.setAttribute("width", still ? 0 : Math.max(0, strip.end - h)); strip.hair.setAttribute("x1", h); strip.hair.setAttribute("x2", h); strip.hair.style.display = still ? "none" : "";
+      var v = S.vals(still ? 1e3 : t); put(0, phase + who + v[0], v[1]); put(1, phase + who + v[2], v[3]); put(2, phase + who + v[4], v[5]);
+    }
+    var idle = calm;                                                     // less motion asked for: a still picture until Play is pressed
+    function stage(ph) { phase = ph || phase; t = 0; lap = 0; write(); choose(); dress(); drawStrip(); frame(idle); }
+    function tickComm(ts) {
+      if (!on || !near) { last = 0; return; }
+      if (last) t += Math.min(0.1, (ts - last) / 1000); last = ts;
+      if (t >= script.len) {
+        if (tour && phase === "move") stage("switch"); else if (tour && phase === "switch") stage("track");
+        else { t = phase === "track" ? t - script.len : 0; lap = (lap + 1) % 4; if (phase === "track") { write(); drawStrip(); } }
+      }
+      frame(); requestAnimationFrame(tickComm);
+    }
+    function run(yes) { var was = on && near; on = yes; btn.textContent = on ? "Pause" : "Play"; if (on) idle = false; if (on && near && !was) { last = 0; requestAnimationFrame(tickComm); } }
+    btn.addEventListener("click", function () { run(!on); });
+    Q.addEventListener("change", function (e) {
+      tour = false; if (e.target.name === "who") { who = e.target.value; stage(phase === "track" || phase === "stall" || phase === "stop" ? phase : "track"); } else stage(e.target.value);
+      if (!calm) run(true);
+    });
+    var wide = box.clientWidth; function refit() { if (box.clientWidth === wide) return; wide = box.clientWidth; choose(); dress(); drawStrip(); frame(idle); }
+    if ("ResizeObserver" in window) new ResizeObserver(refit).observe(box); else window.addEventListener("resize", refit);
+    if (calm) { stage("track"); run(false); near = true; return; }
+    stage("move"); run(true);
+    if (!("IntersectionObserver" in window)) { near = true; requestAnimationFrame(tickComm); return; }
+    new IntersectionObserver(function (es) { var was = near; near = es[es.length - 1].isIntersecting; if (near && !was && on) { last = 0; requestAnimationFrame(tickComm); } }, { threshold: 0.12 }).observe($(".comm-fig", Q));
+  })();
 })();

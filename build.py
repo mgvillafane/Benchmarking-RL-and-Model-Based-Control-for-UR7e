@@ -5,7 +5,8 @@
 
 Pages are in src/, numbers in data/, videos and pictures in media/. Edit those, never the output.
 """
-import csv, html, json, math, pathlib, re, shutil, statistics, subprocess, sys
+import csv, hashlib, html, json, math, pathlib, re, shutil, statistics, subprocess, sys
+import comm
 W = pathlib.Path(__file__).resolve().parent; SRC, DATA = W / "src", W / "data"; OUT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else W.parent / "ur7e-website")
 BASE = "https://mgvillafane.github.io/Benchmarking-RL-and-Model-Based-Control-for-UR7e/"
 A = OUT / "assets"
@@ -144,11 +145,18 @@ def sac_charts():
     done = lambda t: sum(r["task"] == t and r["steps"] == "200000" for r in csv.DictReader(open(DATA / "residual_sac_learning.csv", encoding="utf8"))) == 3
     return "".join(sac_curves(t, lab) for t, lab in (("figure8", "Figure-8"), ("wrist", "Near-singular wrist")) if done(t))
 
+# ---------- controller to robot: a few logged control steps per controller ----------
+COMM = json.loads((DATA / "comm.json").read_text())
+def limited(c):
+    v = sorted(COMM[c]["limited_pct"]); n = lambda x: f"{x:.1f}" if x > 99 else f"{x:.0f}"
+    return "never did" if v[-1] == 0 else f"{n(v[0])}&nbsp;to {n(v[-1])}&nbsp;%"
+
 # ---------- data files ----------
 steps = [s for s in hw["steps"] if s["joint"] == 0]; pick = {}
 for s in steps: pick[s["slider"]] = s          # last run per slider
 site = dict(trace={k: {x: v[x] for x in ("t", "rx", "rz", "ex", "ez", "rmse", "peak")} for k, v in hw["trace"].items()}, bench=bench,
-            steps=[dict(slider=k, t=v["t"], cmd=v["cmd"], qd=v["qd"]) for k, v in sorted(pick.items())], aborts=hw["aborts"])
+            steps=[dict(slider=k, t=v["t"], cmd=v["cmd"], qd=v["qd"]) for k, v in sorted(pick.items())], aborts=hw["aborts"],
+            comm={k: {x: v[x] for x in ("ms", "read", "asked", "sent", "goal", "first")} for k, v in COMM.items()})
 (A / "js/data.js").write_text("/* Generated from the lab logs (Dec 3-4, 2026) and the benchmark's committed result tables. */\nwindow.SITE_DATA=" + json.dumps(site, separators=(",", ":")) + ";\n", encoding="utf8")
 def wcsv(name, head, rows):
     with open(A / "data" / name, "w", newline="", encoding="utf8") as f: w = csv.writer(f); w.writerow(head); w.writerows(rows)
@@ -169,7 +177,7 @@ for f in (W / "media").iterdir(): shutil.copy(f, A / "media" / f.name)
 # ---------- pages ----------
 PAGES = [("index", "Introduction", "Learned vs. model-based control on a UR7e", "A fair comparison of reinforcement learning and model-based control for path tracking on a real UR7e robot arm.", None, None),
  ("design", "Design", "A fair fight, by design", "The criteria, the controllers and the trade-offs behind our UR7e control benchmark.", "Any controller can be made to look good or bad. These are the rules we set so neither side could win by accident, and the controllers we put through them.", [("criteria", "Criteria"), ("design", "Chosen design"), ("tradeoffs", "Trade-offs"), ("impact", "Robustness, durability, efficiency")]),
- ("implementation", "Implementation", "From simulator to robot arm", "The hardware, software and step-by-step operation of our UR7e controllers.", "The arm, the parts, the code, and what happens during one run.", [("hardware", "Hardware"), ("parts", "Parts"), ("software", "Software"), ("run", "Step by step")]),
+ ("implementation", "Implementation", "From simulator to robot arm", "The hardware, software and step-by-step operation of our UR7e controllers.", "The arm, the parts, the code, how the controller talks to the robot, and what happens during one run.", [("hardware", "Hardware"), ("parts", "Parts"), ("software", "Software"), ("communication", "Controller to robot"), ("run", "Step by step")]),
  ("results", "Results", "MPC won, on the arm and in simulation", "Tracking results for MPC, PID, PPO, SAC and residual RL on a real UR7e and in simulation.", "Runs on the real robot, the full benchmark in simulation, and the conditions that break each controller.", [("filmed", "The robot at work"), ("robot", "Measured on the arm"), ("benchmark", "Full benchmark"), ("setup-matters", "Setup matters"), ("robust", "What breaks them"), ("residual-sac", "Residual SAC"), ("learning", "PPO learning"), ("pose", "New places and paths")]),
  ("conclusion", "Conclusion", "What we learned, and what we would fix", "How the results met the design criteria, what went wrong, and what we would do next.", "The answer is clear for this task. The road to it was less tidy.", [("criteria", "Against the criteria"), ("difficulties", "What went wrong"), ("flaws", "Flaws and shortcuts"), ("next", "With more time")]),
  ("materials", "Materials", "Code, models, data and videos", "Code, launch files, robot models, data sheets, data and videos for the UR7e control benchmark.", "Everything needed to look closer, and the open work we built on.", [("code", "Code"), ("models", "Robot models"), ("datasheets", "Data sheets"), ("media", "Videos and data"), ("reading", "Further reading")])]
@@ -178,7 +186,7 @@ LOGO = '<svg viewBox="0 0 40 24" fill="none" aria-hidden="true"><path d="M20 12C
 ARROW = '<svg class="arr" viewBox="0 0 22 12" fill="none" aria-hidden="true"><path d="M0 6h19M14 1l6 5-6 5" stroke="currentColor" stroke-width="1.6"/></svg>'
 PINS = json.loads((DATA / "pins.json").read_text())
 PINS = "".join(f'<span class="pin" style="left:{100 * x:.1f}%;top:{100 * y:.1f}%" aria-hidden="true">{i + 1}</span>' for i, (x, y) in enumerate(PINS))
-SUB = {"%ARROW%": ARROW, "%PINS%": PINS, "%HWROWS%": hwrows(), "%BENCHTABLE%": bench_table(), "%HEAT%": heat(), "%SIMREAL%": sim_vs_robot(), "%NEWPATHS%": new_paths(), "%SACCURVES%": sac_charts(), "%SACTABLE%": sac_table()}
+SUB = {"%ARROW%": ARROW, "%PINS%": PINS, "%HWROWS%": hwrows(), "%BENCHTABLE%": bench_table(), "%HEAT%": heat(), "%SIMREAL%": sim_vs_robot(), "%NEWPATHS%": new_paths(), "%SACCURVES%": sac_charts(), "%SACTABLE%": sac_table(), "%COMM%": comm.diagram(), **{f"%LIM_{c}%": limited(c) for c in COMM}}
 def tex(body):
     """Typeset \\(...\\) and $$...$$ with KaTeX at build time."""
     pat = re.compile(r"\$\$(.+?)\$\$|\\\((.+?)\\\)", re.S); found = [(m[0] or m[1], bool(m[0])) for m in pat.findall(body)]
@@ -186,10 +194,18 @@ def tex(body):
     r = subprocess.run(["node", str(W / "tex.js")], input=json.dumps(found).encode(), capture_output=True)
     if r.returncode: raise SystemExit(r.stderr.decode()[:900])
     it = iter(json.loads(r.stdout.decode("utf8"))); return pat.sub(lambda m: next(it), body), True
+VER = hashlib.sha1(b"".join(f.read_bytes() for f in (SRC / "site.css", SRC / "site.js", A / "js/data.js"))).hexdigest()[:8]      # new files get a new address, so no browser mixes old and new
 href = lambda n: "./" if n == "index" else n + ".html"
 for slug, nav, title, desc, lead, toc in PAGES:
     body = (SRC / f"p_{slug}.html").read_text(encoding="utf8")
     for k, v in SUB.items(): body = body.replace(k, v)
+    def stack(m):            # on phones these tables show one entry at a time, so each cell carries its column's name
+        heads = re.findall(r"<th>(.*?)</th>", m[0]); n = iter(range(10 ** 6))
+        def cell(c): i = next(n) % len(heads); return c[0] if i == 0 else f'<td data-h="{heads[i]}"><span class="v">{c[1]}</span></td>'
+        return re.sub(r"<td>(.*?)</td>", cell, m[0])
+    body = re.sub(r'<div class="tbl stack">.*?</table>', stack, body, flags=re.S)
+    # long names in tables may break after _ and before /, never in the middle of a word
+    body = re.sub(r"<td[^>]*>.*?</td>", lambda m: re.sub(r"<code>([^<]+)</code>", lambda c: "<code>" + re.sub(r"(?<=.)/", "<wbr>/", c[1].replace("_", "_<wbr>")) + "</code>", m[0]), body)
     body, math_on = tex(body)
     if slug != "index":
         head = f'<div class="page-head"><div class="wrap"><p class="eyebrow">{nav}</p><h1>{title}</h1><p class="lead">{lead}</p></div></div>\n'
@@ -215,7 +231,7 @@ for slug, nav, title, desc, lead, toc in PAGES:
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&display=swap">
-{KCSS if math_on else ""}<link rel="stylesheet" href="assets/css/site.css">
+{KCSS if math_on else ""}<link rel="stylesheet" href="assets/css/site.css?v={VER}">
 <script>document.documentElement.classList.add("js")</script>
 </head>
 <body>
@@ -232,8 +248,8 @@ for slug, nav, title, desc, lead, toc in PAGES:
 <div><h2>Pages</h2><ul>{"".join(f'<li><a href="{href(s)}">{n}</a></li>' for s, n, *_ in PAGES)}</ul></div>
 <div><h2>Links</h2><ul><li><a href="https://github.com/mgvillafane/Benchmarking-RL-and-Model-Based-Control-for-UR7e">Website source on GitHub</a></li><li><a href="https://arxiv.org/abs/2506.17832">Leveling the Playing Field (paper)</a></li><li><a href="materials.html#media">Videos and data</a></li></ul></div>
 </div></footer>
-<script src="assets/js/data.js"></script>
-<script src="assets/js/site.js"></script>
+<script src="assets/js/data.js?v={VER}"></script>
+<script src="assets/js/site.js?v={VER}"></script>
 </body>
 </html>
 '''

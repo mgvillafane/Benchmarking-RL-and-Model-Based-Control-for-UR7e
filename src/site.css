@@ -376,6 +376,98 @@ pre .c { color: #8f99aa; }
   .seg { flex-wrap: wrap; } .seg legend { float: none; width: 100%; padding-bottom: 8px; }
   .trace-bar { padding: 16px; } .trace-bar label { flex-wrap: wrap; gap: 4px 12px; } .trace-bar input[type="range"] { flex-basis: 60%; }
 }
+@media (max-width: 640px) {
+  .stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .stack table, .stack tbody, .stack tr { display: block; }
+  .stack tr { padding: 14px 0; } .stack tr + tr { border-top: 1px solid var(--line); }
+  .stack td { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 12px; padding: 3px 0; border: 0; }
+  .stack td::before { content: attr(data-h); font-size: 13px; line-height: 22.5px; color: var(--ink-3); }
+  .stack td:not([data-h]) { display: block; font-weight: 600; padding-bottom: 6px; } .stack td:not([data-h])::before { content: none; }
+  .stack td > span.v { min-width: 0; }
+}
+.stack td:has(> .key) { white-space: nowrap; }
+/* ---------- one run, message by message ---------- */
+.comm { --c: var(--model); --w: #dfe7fc; }
+.comm[data-fam="learned"] { --c: var(--learned); --w: #fbe3d4; }
+.comm .chart-head { align-items: center; }
+.comm .controls { margin: 10px 0 16px; }
+.comm-say { padding-left: 1.2em; font: 400 15.5px/1.6 var(--sans); color: var(--ink-2); }
+.comm-say li + li { margin-top: 0.5em; }
+.comm-say b { color: var(--ink); font-weight: 600; }
+.js .comm-say { list-style: none; padding: 0; display: grid; }
+.js .comm-say li { grid-area: 1 / 1; margin: 0; visibility: hidden; max-width: 76ch; }
+.js .comm-say li.on { visibility: visible; }
+.js .comm-say [data-who]:not(.on) { display: none; }
+html:not(.js) .comm :is(.controls, .trace-play, .comm-strip, .comm-vals, .comm-key) { display: none; }
+.comm-fig { container-type: inline-size; margin-top: 18px; }
+.comm-map { width: 100%; height: auto; max-width: 860px; margin-inline: auto; }
+.comm-map.t { display: none; max-width: 400px; }
+@container (max-width: 719px) { .comm-map.w { display: none; } .comm-map.t { display: block; } }
+.comm-map text { fill: var(--ink); }
+.comm-map .fl { font: 600 12px var(--sans); fill: var(--ink-3); }
+.comm-map .nm { font: 500 11px var(--mono); }
+.comm-map .nm.big { font-size: 13px; font-weight: 600; }
+.comm-map .tt { font: 600 13.5px var(--sans); }
+.comm-map .ctl { fill: var(--c); font-size: 15px; }
+.comm-map .sb { font: 400 12px var(--sans); fill: var(--ink-2); }
+.comm-map [data-step].now { font-weight: 600; fill: var(--ink); }
+.comm-map .fr { fill: var(--soft); }
+.comm-map .grp { fill: none; stroke: var(--line-2); }
+.comm-map .own { fill: #fff; stroke: var(--ink); stroke-width: 1.5; }
+.comm-map .bx { fill: #fff; stroke: var(--line-2); transition: fill 0.2s, stroke 0.2s; }
+.comm-map .cbx { stroke: var(--c); stroke-width: 1.5; }
+.comm-map .part.lit .bx { fill: #e3e7ee; stroke: var(--ink); }
+.comm-map .part.lit .cbx { fill: var(--w); stroke: var(--c); }
+.comm-map .part.stuck .cbx { fill: var(--w); stroke-dasharray: 4 4; }
+.comm-map .part, .comm-map .edge, .comm-map .lab { transition: opacity 0.3s; }
+.comm-map .part.off, .comm-map .lab.off { opacity: 0.42; } .comm-map .edge.off { opacity: 0.28; }
+.comm-map .edge { fill: none; stroke: var(--ink-3); stroke-width: 1.5; }
+.comm-map .edge.thin { stroke-width: 1.2; stroke-dasharray: 3 3; }
+.comm-map .go { fill: none; stroke: none; }
+.comm-map .tip-arrow { fill: var(--ink-3); }
+.comm-map .state circle { fill: #fff; stroke: var(--ink-3); stroke-width: 1.5; }
+.comm-map .state.on circle { fill: var(--ink); stroke: var(--ink); }
+.comm-map .state.on text { fill: var(--ink); font-weight: 600; }
+.armpic .link { fill: none; stroke: #aab2c0; stroke-width: 11; stroke-linecap: round; stroke-linejoin: round; }
+.armpic .base, .armpic .grip { fill: none; stroke: var(--ink-2); stroke-width: 5; stroke-linecap: round; } .armpic .grip { stroke-width: 2.5; }
+.armpic circle { fill: #fff; stroke: var(--ink-2); stroke-width: 2; }
+.mk { stroke: #fff; stroke-width: 1.5; }
+.mk-r { fill: var(--ink-2); } .mk-c { fill: var(--c); } .mk-q, .mk-g { fill: var(--ink); } .mk-z { fill: #fff; stroke: var(--ink); stroke-width: 2; }
+.comm-key { margin: 14px 0 18px; justify-content: center; font-size: 13.5px; }
+.comm-key .m { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 8px; vertical-align: -1px; background: var(--ink-2); }
+.comm-key .c { background: var(--c); } .comm-key .z { background: #fff; border: 2px solid var(--ink); } .comm-key .q { background: var(--ink); border-radius: 0; }
+.comm-strip { min-height: 150px; }
+.js .comm-map, .js .comm-strip { will-change: transform; }
+.comm-strip svg { width: 100%; height: auto; }
+.comm-strip text { font: 400 12.5px var(--sans); fill: var(--ink-2); } .comm-strip .ax { fill: var(--ink-3); font-size: 12px; }
+.comm-strip .gr { stroke: var(--line); }
+.comm-strip .b-fam { fill: var(--c); } .comm-strip .b-fam2 { fill: var(--c); opacity: 0.8; } .comm-strip .b-ink { fill: var(--ink); } .comm-strip .b-flat { fill: #e9ecf2; }
+.comm-strip .b-zero { fill: #fff; stroke: var(--ink-3); } .comm-strip .b-stuck { fill: var(--w); stroke: var(--c); stroke-dasharray: 4 4; }
+.comm-strip .in-fam, .comm-strip .in-fam2, .comm-strip .in-ink { fill: #fff; font-weight: 500; } .comm-strip .in-zero, .comm-strip .in-stuck { fill: var(--ink); }
+.comm-strip .veil { fill: #fff; opacity: 0.66; } .comm-strip .hair { stroke: var(--ink); stroke-width: 1.5; }
+.comm-vals { margin-top: 14px; border-top: 1px solid var(--line-2); }
+.comm-vals table { table-layout: fixed; }
+.comm-vals th:first-child { width: 190px; }
+.comm-vals thead th { text-align: right; padding: 8px 8px 6px 0; border-bottom: 0; font-size: 12.5px; }
+.comm-vals tbody th { font-size: 13.5px; font-weight: 500; padding: 7px 0; border-bottom: 0; border-top: 1px solid var(--line); }
+.comm-vals td { font: 400 13.5px/1.5 var(--mono); text-align: right; padding: 7px 8px 7px 0; border-bottom: 0; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.comm-vals .sh { display: none; }
+@media (max-width: 860px) {
+  .comm-vals th:first-child { width: 15%; } .comm-vals .sh { display: inline; } .comm-vals .lg { display: none; }
+  .comm-vals thead th { font-size: 12px; padding-right: 4px; } .comm-vals td { padding-right: 4px; font-size: 12.5px; }
+}
+@media (max-width: 560px) {
+  .js .comm { display: flex; flex-direction: column; } .js .comm > * { order: 3; } .js .comm > .chart-head { order: 0; } .js .comm > .controls { order: 1; gap: 8px; margin-bottom: 12px; } .js .comm > :is(.comm-fig, .comm-key) { order: 2; } .js .comm > .comm-fig { margin-top: 0; }
+  .comm .chart-head { flex-wrap: nowrap; } .comm .trace-play { padding: 9px 12px; min-width: 70px; } .comm .seg legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); padding: 0; }
+  .comm-say { font-size: 15px; } .js .comm > .comm-key { margin: 12px 0 14px; } .js .comm > .comm-strip { margin-top: 18px; }
+  .comm .seg span { padding: 11px 9px; font-size: 13.5px; }
+  .comm-vals thead th { font-size: 10px; letter-spacing: -0.02em; padding-right: 2px; } .comm-vals tbody th { font-size: 12px; } .comm-vals td { font-size: 10.5px; letter-spacing: -0.03em; padding-right: 2px; }
+}
+@media (max-width: 359px) {
+  .comm { padding-inline: 12px; } .comm .seg span { padding: 11px 6px; font-size: 13px; }
+  .comm-vals { overflow-x: auto; } .comm-vals table { min-width: 300px; }
+}
+/* ---------- end of the message figure ---------- */
 /* ---------- motion: site.js adds .wait until a block first comes into view ---------- */
 .math.wait [data-t], .flow.wait .flow-row > *, .flow.wait .flow-back, .arm.wait .pin, .arm.wait li, .heat.wait td.h, .versus.wait .what, .versus.wait .big, .walk > li.wait, .dots.still.wait .tick, .dots.still.wait .dots-mark, svg.wait .sweep, .dots.wait .dots-val { opacity: 0; }
 .dots.wait:not(.still) .dots-mark { left: 0 !important; }
