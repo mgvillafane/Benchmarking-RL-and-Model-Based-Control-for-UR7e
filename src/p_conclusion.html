@@ -6,10 +6,10 @@
     <tbody>
       <tr><td><strong>Same interface and score</strong></td><td>Met</td><td>Every controller runs through one environment and one set of metrics.</td></tr>
       <tr><td><strong>Same information</strong></td><td>Mostly met</td><td>Same references, noise and 0.2&nbsp;s look-ahead. MPC also reads future velocities, and its servo model is exact in simulation.</td></tr>
-      <tr><td><strong>Properly tuned</strong></td><td>Partly met</td><td>Model-based gains were tuned to convergence. We did not search PPO's or SAC's training settings, which favours the model-based side.</td></tr>
+      <tr><td><strong>Properly tuned</strong></td><td>Partly met</td><td>Most model-based gains were tuned until they stopped improving. PPO's training settings got one short search of 12 trials, which did not beat our own, and SAC's got none. That favours the model-based side.</td></tr>
       <tr><td><strong>Tested on unseen robots</strong></td><td>Met</td><td>Repeating the tests on 20 robots instead of 4 left the ranking unchanged.</td></tr>
-      <tr><td><strong>Works on the real arm</strong></td><td>Partly met</td><td>Three controllers ran the figure-8, at 0.1 and 0.15&times; speed, and two of them ran it again in a second place. The hard task ran only in simulation.</td></tr>
-      <tr><td><strong>Safe</strong></td><td>Met</td><td>Three early runs went wrong, and the safety layer stopped each one at the 0.15&nbsp;rad limit.</td></tr>
+      <tr><td><strong>Works on the real arm</strong></td><td>Partly met</td><td>Three of the four controllers we tried finished the figure-8, two of them also in a second place. All runs were slow, and the hard task ran only in simulation.</td></tr>
+      <tr><td><strong>Safe</strong></td><td>Met</td><td>The safety layer stopped the runs that strayed from the path: three early ones with PID and one with residual PPO.</td></tr>
     </tbody></table></div>
 </section>
 
@@ -31,6 +31,11 @@
   <div class="prose"><p>With the slider added to the simulator, it reproduced the three stops to within 0.05&nbsp;s. We then chose speeds the arm could reach: 0.1&times; with the slider at 40&nbsp;%, and 0.15&times; at 60&nbsp;%. Every run on the evening of Dec&nbsp;4 finished.</p>
   <h3>Gains that were fine in simulation and oscillated on the arm</h3>
   <p>PID + gravity with its tuned gains ran cleanly with the slider at 20&nbsp;%, but at 40&nbsp;% it swung back and forth about once a second, with a squeak. Cutting the integral gain to a quarter stopped the swinging. A buzz remained, and the logs trace most of it to the derivative term.</p>
+  <p>On Dec&nbsp;6 we halved the derivative gain. The controller asked for 30&ndash;45&nbsp;% less chatter, but our own safety limit was still clipping almost every step. The arm received the same rough command and tracked as before, at 0.20&ndash;0.36&nbsp;mm. What a controller asks for and what the robot receives are two different things.</p>
+  <h3>The best learned controller stopped after 3.4 seconds</h3>
+  <p>Residual PPO worked in simulation and in rehearsal, and our safety check <a href="results.html#stopped">stopped its only run on the arm</a>. We have not found out why.</p>
+  <h3>Joints that were a whole turn off</h3>
+  <p>At the resting pose, some joints read a full turn away from what our code expected. Our correction for that went wrong and flipped the elbow and one wrist joint by about half a turn. A dry run caught it before anything moved. We fixed it and added a test.</p>
   <h3>Teaching PPO the right thing</h3>
   <p>In our shared score, failing costs about a million times more than tracking badly. Trained on it directly, PPO learned not to fail and nothing else: 114&nbsp;mm of error. Rescaling helped. Rewarding joint angles, tool position and joint velocity together is what brought it to 1.38&nbsp;mm. The same reward did not carry over to the wrist task.</p></div>
 </section>
@@ -38,7 +43,7 @@
 <section id="flaws">
   <h2>Flaws and shortcuts</h2>
   <ul class="rows">
-    <li><h3>Slow and few robot runs</h3><p>Ten measured runs on one path, at no more than 15&nbsp;% of the benchmark's full speed. The gap between controllers is large, but the sample is small.</p></li>
+    <li><h3>Slow and few robot runs</h3><p>Ten runs in our main session, on one path, at no more than 15&nbsp;% of the benchmark's full speed. The gap between controllers is large, but the sample is small.</p></li>
     <li><h3>No outside measurement</h3><p>Tool error on the arm is computed from the joint sensors. It shows how well each controller follows its command, not the arm's absolute accuracy.</p></li>
     <li><h3>An approximate servo model</h3><p>We tuned and trained everything with an assumed servo: 20&nbsp;ms of lag and 4&nbsp;ms of delay. The step tests now suggest it is faster, but the logs, at one sample every 10&nbsp;ms, are too coarse to separate lag from delay.</p></li>
     <li><h3>Gains tuned at other rates</h3><p>MPC was tuned at 250&nbsp;Hz and ran at 100&nbsp;Hz on the arm. Re-tuned for 100&nbsp;Hz in simulation, it scored 0.30&nbsp;mm instead of 0.21.</p></li>
@@ -49,7 +54,7 @@
 <section id="next">
   <h2>With more time</h2>
   <div class="prose"><ul>
-    <li>Measure residual PPO on the arm. It is the most promising learned option, and we have no error figures for it there yet.</li>
+    <li>Find out why residual PPO was stopped on the arm, then measure it. It is still the most promising learned option.</li>
     <li>Run faster, then try the near-singular task on the real robot.</li>
     <li>Measure the tool with an external tracker.</li>
     <li>Repeat the step tests with faster logging to pin down the servo, then tune and train with the servo randomized.</li>

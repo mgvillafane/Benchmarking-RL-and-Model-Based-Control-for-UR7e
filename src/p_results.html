@@ -1,6 +1,6 @@
 <section id="filmed">
   <h2>The robot at work</h2>
-  <div class="prose"><p>On Dec&nbsp;6 we moved the figure-8 to the other side of the base, around the pose where the arm rests, and filmed it. MPC and PID + gravity finished it at both speeds, with the gains they had at the original place.</p></div>
+  <div class="prose"><p>On Dec&nbsp;6 we moved the figure-8 to the other side of the base, around the pose where the arm rests, and filmed it. MPC and PID + gravity finished it at both speeds, with nothing re-tuned for the new place.</p></div>
   <div class="duo">
     <figure>
       <div class="media"><video controls muted playsinline preload="none" poster="assets/media/robot_010.jpg" width="1284" height="936"><source src="assets/media/robot_010.mp4" type="video/mp4"></video></div>
@@ -12,6 +12,12 @@
     </figure>
   </div>
   <p class="cap">We steadied the handheld footage on the marker under the arm. The blue line shows the motion; it is not a measurement. By eye the two controllers look the same, so the numbers below come from the arm's joint sensors, two days earlier at the original place.</p>
+  <h3 id="stopped">The run that stopped itself</h3>
+  <div class="prose"><p>Residual PPO is the best learned controller in our benchmark, and in our simulated rehearsal it finished this path with 0.13&nbsp;mm of error. On the arm it followed the path for about three seconds, then the gripper dipped by several centimetres. Our safety check stopped the run at 3.4 seconds. We ran it once and have not found the cause.</p></div>
+  <figure>
+    <div class="media"><video controls muted playsinline preload="none" poster="assets/media/residual_stop.jpg" width="1284" height="936"><source src="assets/media/residual_stop.mp4" type="video/mp4"></video></div>
+    <figcaption><b>Residual PPO and MPC on the same path.</b> Two separate runs at 0.1&times; speed, lined up at the start and shown in real time.</figcaption>
+  </figure>
 </section>
 
 <section id="robot">
@@ -49,10 +55,20 @@
     <div class="dots"></div>
     <p class="cap">RMS tool-position error in mm, on a log scale. Median over three seeds. &ldquo;Failed&rdquo; means at least one test run broke the failure rule. PID and MPC track the feasible joint reference. NMPC, PPO and SAC track the original one.</p>
     <details class="data"><summary>Show the numbers as a table</summary>%BENCHTABLE%</details>
+    <details class="data"><summary>Show our fairness checks</summary><div class="tbl"><table>
+      <thead><tr><th>Figure-8 at full speed</th><th class="n">RMS error (mm)</th></tr></thead>
+      <tbody>
+        <tr><td>PPO, as in the chart</td><td class="n">1.38</td></tr>
+        <tr><td>PPO with training settings from a 12-trial search</td><td class="n">1.81</td></tr>
+        <tr><td>PPO with five times the training</td><td class="n">1.63</td></tr>
+        <tr><td>PPO deciding at 100 and 250&nbsp;Hz instead of 50</td><td class="n">2.04, 7.26</td></tr>
+        <tr><td>PPO on the feasible joint path</td><td class="n">1.80</td></tr>
+        <tr><td>MPC, NMPC and PID + gravity re-tuned at PPO's 50&nbsp;Hz</td><td class="n">0.45, 0.53, 0.56</td></tr>
+      </tbody></table></div></details>
   </div>
   <div class="prose">
     <ul>
-      <li><strong>MPC leads the figure-8 and ties with NMPC on the wrist task.</strong> At full speed they reach 0.64 and 0.62&nbsp;mm near the singularity.</li>
+      <li><strong>MPC leads the figure-8 and ties with NMPC on the wrist task.</strong> At full speed they reach 0.64 and 0.62&nbsp;mm near the singularity. That lead depends on using the last 5&nbsp;% of joint speed, which our shared limiter keeps from the other controllers. Without it, MPC scores 2.31&nbsp;mm, still ahead of residual PPO at 2.66, and NMPC fails.</li>
       <li><strong>The best plain PPO is about six times behind MPC</strong> on the figure-8, and it fails the wrist task at full speed because it chases a joint path that is too fast to follow.</li>
       <li><strong>Residual PPO improves the controller it sits on</strong> by 5&ndash;13&nbsp;% on the figure-8, but adds error on the slow wrist runs, where that controller was already accurate.</li>
       <li><strong>On torque control, simulated only, the order is the same:</strong> MPC 0.22&nbsp;mm, the PID and computed-torque controllers 0.53&ndash;0.56, and the two PPO versions 1.23 and 2.57.</li>
@@ -80,7 +96,8 @@
 
 <section id="robust">
   <h2>What breaks each controller</h2>
-  <div class="prose"><p>We changed one property of the robot at a time, with no re-tuning or re-training. Darker cells mean more error.</p></div>
+  <div class="prose"><p>We changed one property of the robot at a time, with no re-tuning or re-training. Darker cells mean more error.</p>
+  <p>One change flips the ranking. MPC plans ahead with a model of the arm, so when the arm answers 12&nbsp;ms late instead of 4, its error grows from 0.23 to 3.19&nbsp;mm. Residual PPO is the best controller there, at 0.48.</p></div>
   <div class="tbl heat">%HEAT%</div>
   <p class="cap">RMS error in mm on the figure-8 at full speed, velocity interface, three held-out robots and three seeds. The learned controllers only run at the rate they were trained for. &ldquo;Improved&rdquo; PID + model feedforward adds anti-windup, which removed all its failures.</p>
 </section>
@@ -115,11 +132,24 @@
 <section id="pose">
   <h2>New places and new paths</h2>
   <div class="prose"><p>What happens when the job changes after tuning or training? In simulation we moved the same figure-8 to the other side of the base, around the arm's resting pose. Then we asked for a circle, which none of these controllers had been tuned or trained on.</p>
-  <p>The model-based controllers did not notice. Residual PPO held up too, because the controller underneath does most of the work. Residual SAC lost some accuracy on both. PPO on its own had only seen one path in one place, and its error more than tripled when that path moved.</p></div>
+  <p>The model-based controllers did not notice. Residual PPO held up too, because the controller underneath does most of the work, although <a href="#stopped">its one run on the real arm</a> did not. Residual SAC lost some accuracy on both. PPO on its own had only seen one path in one place, and its error more than tripled when that path moved.</p></div>
   <div class="tbl heat">%NEWPATHS%</div>
   <p class="cap">RMS error in mm at full speed, averaged over four held-out robots. Model-based rows and residual SAC are medians over three seeds. Residual PPO and PPO are one trained network each, the only ones we had at hand; this PPO is weaker than the benchmark's median of 1.38&nbsp;mm. On the real arm, MPC and PID + gravity have run the moved figure-8 at <a href="#filmed">0.1 and 0.15&times; speed</a>.</p>
   <figure>
     <div class="media"><video controls muted playsinline preload="none" poster="assets/media/new_pose.jpg" width="1600" height="700"><source src="assets/media/new_pose.mp4" type="video/mp4"></video></div>
     <figcaption><b>The moved figure-8.</b> MPC stays on the path. PPO drifts off it and tilts the gripper. Simulated at full speed on one held-out robot, shown two times slower and at true scale.</figcaption>
   </figure>
+  <h3>A figure-8 with corners</h3>
+  <div class="prose"><p>We also drew the figure-8 with straight lines. Each of its four corners asks for about 1,900&nbsp;rad/s&sup2;, and the arm can give 40, so nothing can follow it exactly. MPC does best because it sees each corner 0.2 seconds ahead. Controllers that copy the path's velocity take the full jump.</p></div>
+  <div style="margin:22px 0 6px"><svg viewBox="0 0 300 160" width="300" height="160" role="img" aria-label="The smooth figure-8, dashed, and the same figure drawn with straight lines and four corners" style="max-width:100%;height:auto"><path d="M150 80C190 10 270 0 270 80S190 150 150 80 30 0 30 80s80 70 120 0Z" fill="none" stroke="#a3aab7" stroke-width="2" stroke-dasharray="5 5"/><path d="M30 25 270 135V25L30 135Z" fill="none" stroke="#16181d" stroke-width="2.500" stroke-linejoin="round"/></svg></div>
+  <div class="tbl"><table>
+    <thead><tr><th>RMS error (mm)</th><th class="n">Smooth, 0.25&times;</th><th class="n">Corners, 0.25&times;</th><th class="n">Smooth, 1&times;</th><th class="n">Corners, 1&times;</th></tr></thead>
+    <tbody>
+      <tr><td><span class="key model"></span>MPC</td><td class="n">0.12</td><td class="n">0.16</td><td class="n">0.21</td><td class="n">6.6</td></tr>
+      <tr><td><span class="key model"></span>PID + gravity</td><td class="n">0.16</td><td class="n">1.27</td><td class="n">0.39</td><td class="n">34</td></tr>
+      <tr><td><span class="key model"></span>PID + model FF</td><td class="n">0.18</td><td class="n">Failed</td><td class="n">0.54</td><td class="n">Failed</td></tr>
+      <tr><td><span class="key hybrid"></span>Residual PPO</td><td class="n">0.09</td><td class="n">1.59</td><td class="n">0.21</td><td class="n">Failed</td></tr>
+      <tr><td><span class="key learned"></span>PPO</td><td class="n">1.18</td><td class="n">1.55</td><td class="n">2.8</td><td class="n">20.6</td></tr>
+    </tbody></table></div>
+  <p class="cap">Simulation, four held-out robots, nothing re-tuned. Model-based rows are medians over three seeds at each controller's own rate. The two learned rows are one network each, run through the robot node's 100&nbsp;Hz loop, so compare them along a row. In that loop MPC goes from 0.14 to 0.46&nbsp;mm at 0.25&times; and from 0.97 to 3.3&nbsp;mm at 1&times;.</p>
 </section>

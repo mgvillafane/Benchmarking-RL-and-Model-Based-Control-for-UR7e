@@ -31,6 +31,18 @@ CTRL = [("MPC (feasible ref)", "MPC", "model", "Decides at 250 Hz"), ("NMPC", "N
         ("SAC (tracking reward)", "SAC", "learned", "Tracking reward, 1M steps, 50 Hz")]
 SETS = {"figure8|held": "figure8: held-out randomized plants", "figure8|ood": "figure8: unmodeled +2 kg payload (out of distribution)",
         "wrist|held": "wrist, pose cost: held-out randomized plants", "wrist|ood": "wrist, pose cost: unmodeled +2 kg payload (out of distribution)"}
+# ---------- residual SAC, evaluated with the same protocol ----------
+def sac_final(task, case, scenario="heldout", speed="1.0"):
+    """Last networks, not the selected ones. Mean over robots, then median over three seeds; None if any run failed."""
+    S = {}
+    for r in csv.DictReader(open(DATA / "residual_sac_runs.csv", encoding="utf8")):
+        if (r["task"], r["case_id"], r["network"], r["scenario"], r["speed"]) == (task, case, "final", scenario, speed): S.setdefault(r["seed"], []).append(None if r["failed"] == "True" else float(r["ee_rmse_mm"]))
+    assert len(S) == 3, (task, len(S))
+    return None if any(v is None for x in S.values() for v in x) else statistics.median(statistics.mean(x) for x in S.values())
+SAC_DONE = {(r["task"], r["seed"]) for r in csv.DictReader(open(DATA / "residual_sac_runs.csv", encoding="utf8")) if r["network"] == "final"} == {(t, s) for t in ("figure8", "wrist") for s in "012"}
+if SAC_DONE:
+    for k, t in SETS.items(): V[t]["SAC residual"] = [sac_final(k.split("|")[0], "residual_sac", {"held": "heldout", "ood": "payload_2kg"}[k.split("|")[1]], v) for v in ("0.25", "0.5", "0.75", "1.0")]
+    CTRL.insert(6, ("SAC residual", "Residual SAC", "hybrid", "SAC correction on PID + model FF, 200k steps"))
 bench = dict(controllers=[dict(id=c[0], label=c[1], family=c[2], note=c[3]) for c in CTRL], values={k: {c[0]: V[t][c[0]] for c in CTRL} for k, t in SETS.items()})
 
 fmt = lambda v: "Failed" if v is None else f"{v:.2f}"
@@ -117,12 +129,6 @@ def sac_curves(task, title, total=200):
         print("residual SAC", task, "seed", k, [round(y, 1) for _, y in v])
     return f'<div><h4>{title}</h4><svg class="curve" viewBox="0 0 {W_} {H_}" role="img" aria-label="Residual SAC, {title}: validation error relative to the controller underneath, by training steps">{g}</svg></div>'
 
-def sac_final(task, case, scenario="heldout", speed="1.0"):
-    """Last networks, not the selected ones. Mean over robots, then median over three seeds; None if any run failed."""
-    S = {}
-    for r in csv.DictReader(open(DATA / "residual_sac_runs.csv", encoding="utf8")):
-        if (r["task"], r["case_id"], r["network"], r["scenario"], r["speed"]) == (task, case, "final", scenario, speed): S.setdefault(r["seed"], []).append(None if r["failed"] == "True" else float(r["ee_rmse_mm"]))
-    assert len(S) == 3, (task, len(S)); return None if any(v is None for x in S.values() for v in x) else statistics.median(statistics.mean(x) for x in S.values())
 def sac_table():
     B, N = "PID+ModelFF (feasible ref)", "SAC residual"; at = lambda sec, x: [R[sec][c][R[sec]["_head"].index(x)] for c in (B, N)]
     rows = [("Robots like the ones in training", [sac_final("figure8", c) for c in ("base", "residual_sac")]), ("2&nbsp;kg hidden payload", [sac_final("figure8", c, "payload_2kg") for c in ("base", "residual_sac")]),
@@ -162,7 +168,7 @@ for f in (W / "media").iterdir(): shutil.copy(f, A / "media" / f.name)
 PAGES = [("index", "Introduction", "Learned vs. model-based control on a UR7e", "A fair comparison of reinforcement learning and model-based control for path tracking on a real UR7e robot arm.", None, None),
  ("design", "Design", "A fair fight, by design", "The criteria, the controllers and the trade-offs behind our UR7e control benchmark.", "Any controller can be made to look good or bad. These are the rules we set so neither side could win by accident, and the controllers we put through them.", [("criteria", "Criteria"), ("design", "Chosen design"), ("tradeoffs", "Trade-offs"), ("impact", "Robustness, durability, efficiency")]),
  ("implementation", "Implementation", "From simulator to robot arm", "The hardware, software and step-by-step operation of our UR7e controllers.", "The arm, the parts, the code, and what happens during one run.", [("hardware", "Hardware"), ("parts", "Parts"), ("software", "Software"), ("run", "Step by step")]),
- ("results", "Results", "MPC won, on the arm and in simulation", "Tracking results for MPC, PID, PPO, SAC and residual RL on a real UR7e and in simulation.", "Ten measured runs on the real robot, nine controllers in simulation, and the conditions that break them.", [("filmed", "The robot at work"), ("robot", "Measured on the arm"), ("benchmark", "Full benchmark"), ("setup-matters", "Setup matters"), ("robust", "What breaks them"), ("residual-sac", "Residual SAC"), ("learning", "PPO learning"), ("pose", "New places and paths")]),
+ ("results", "Results", "MPC won, on the arm and in simulation", "Tracking results for MPC, PID, PPO, SAC and residual RL on a real UR7e and in simulation.", "Runs on the real robot, the full benchmark in simulation, and the conditions that break each controller.", [("filmed", "The robot at work"), ("robot", "Measured on the arm"), ("benchmark", "Full benchmark"), ("setup-matters", "Setup matters"), ("robust", "What breaks them"), ("residual-sac", "Residual SAC"), ("learning", "PPO learning"), ("pose", "New places and paths")]),
  ("conclusion", "Conclusion", "What we learned, and what we would fix", "How the results met the design criteria, what went wrong, and what we would do next.", "The answer is clear for this task. The road to it was less tidy.", [("criteria", "Against the criteria"), ("difficulties", "What went wrong"), ("flaws", "Flaws and shortcuts"), ("next", "With more time")]),
  ("materials", "Materials", "Code, models, data and videos", "Code, launch files, robot models, data sheets, data and videos for the UR7e control benchmark.", "Everything needed to look closer, and the open work we built on.", [("code", "Code"), ("models", "Robot models"), ("datasheets", "Data sheets"), ("media", "Videos and data"), ("reading", "Further reading")])]
 KCSS = '<link rel="stylesheet" href="assets/katex/katex.min.css">\n'
@@ -220,7 +226,7 @@ for slug, nav, title, desc, lead, toc in PAGES:
 <main id="main">
 {body}</main>
 <footer class="foot"><div class="wrap">
-<div><a class="brand" href="./">{LOGO}UR7e Benchmark</a><p>Final project for EECS 106A/206A at UC Berkeley, Fall 2026. A fair comparison of learned and model-based control on a real robot arm.</p><p class="by">By Ryan Salman, Marcos Gomez Villafane, Mihir Kulkarni, Maria Vlahos and Tyler Chen.</p></div>
+<div><a class="brand" href="./">{LOGO}UR7e Benchmark</a><p>Final project for EECS 106A/206A at UC Berkeley, Fall 2026. A fair comparison of learned and model-based control on a real robot arm.</p><p class="by">By Ryan Salman, Marcos Gomez Villafane, Mihir Kulkarni, Maria Vlahos and Tyler Chen. Project proposed by Valmik, Sastry Group.</p></div>
 <div><h2>Pages</h2><ul>{"".join(f'<li><a href="{href(s)}">{n}</a></li>' for s, n, *_ in PAGES)}</ul></div>
 <div><h2>Links</h2><ul><li><a href="https://github.com/mgvillafane/Benchmarking-RL-and-Model-Based-Control-for-UR7e">Website source on GitHub</a></li><li><a href="https://arxiv.org/abs/2506.17832">Leveling the Playing Field (paper)</a></li><li><a href="materials.html#media">Videos and data</a></li></ul></div>
 </div></footer>
