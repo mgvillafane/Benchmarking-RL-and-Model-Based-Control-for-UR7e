@@ -124,10 +124,11 @@ def sac_curves(task, title, total=200):
     X = lambda x: L + x / total * (W_ - L - R_); Y = lambda y: T + (hi - y) / (hi - lo) * (H_ - T - B)
     g = "".join(f'<line x1="{L}" x2="{W_ - R_}" y1="{Y(v):.1f}" y2="{Y(v):.1f}" class="{"zero" if v == 0 else "gr"}"/><text x="{L - 8}" y="{Y(v) + 4:.1f}" text-anchor="end">{"+" if v > 0 else "&minus;" if v < 0 else ""}{abs(v)}%</text>' for v in range(lo, hi + 1, st))
     g += "".join(f'<text x="{X(v):.1f}" y="{H_ - B + 20}" text-anchor="middle">{v}k</text>' for v in range(0, total + 1, 50))
+    g += '<g class="sweep">'
     for k, v in S.items():
         g += '<path d="' + "".join(f'{"L" if i else "M"}{X(x):.1f} {Y(y):.1f}' for i, (x, y) in enumerate(v)) + '"/>' + "".join(f'<circle cx="{X(x):.1f}" cy="{Y(y):.1f}" r="3.5"><title>Seed {k}, {x:.0f}k steps: {y:+.1f}%</title></circle>' for x, y in v)
         print("residual SAC", task, "seed", k, [round(y, 1) for _, y in v])
-    return f'<div><h4>{title}</h4><svg class="curve" viewBox="0 0 {W_} {H_}" role="img" aria-label="Residual SAC, {title}: validation error relative to the controller underneath, by training steps">{g}</svg></div>'
+    return f'<div><h4>{title}</h4><svg class="curve" viewBox="0 0 {W_} {H_}" role="img" aria-label="Residual SAC, {title}: validation error relative to the controller underneath, by training steps">{g}</g></svg></div>'
 
 def sac_table():
     B, N = "PID+ModelFF (feasible ref)", "SAC residual"; at = lambda sec, x: [R[sec][c][R[sec]["_head"].index(x)] for c in (B, N)]

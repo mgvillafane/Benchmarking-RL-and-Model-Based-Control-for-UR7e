@@ -69,76 +69,77 @@
 <section class="band" id="controllers">
   <div class="wrap">
     <div class="head"><p class="eyebrow">The algorithms</p><h2>How each controller works</h2>
-      <p class="lead">Every controller answers the same question many times a second. The path says each joint should be at angle \(q_r\) and moving at \(\dot q_r\). The sensors say it is at \(q\), moving at \(\dot q\). What velocity \(u\) should we command?</p></div>
+      <p class="lead">Every controller answers the same question many times a second. The path says each joint should be at angle \(q_r\) and moving at \(\dot q_r\). The sensors say it is at \(q\), moving at \(\dot q\). What velocity \(u\) should we command?</p>
+      <p class="cap hint">Point at a term, or tap it, to see the words that explain it.</p></div>
 
     <div class="alg">
       <div><h3><span class="key model"></span>PID with feedforward</h3>
-        <p>Command the velocity the path asks for, then correct what is left. \(K_p\) reacts to the error now, \(K_i\) removes a steady offset such as a payload, and \(K_d\) damps.</p>
-        <p>The arm responds late. A second version looks ahead by the arm's delay \(T_d\) and adds the acceleration needed to cancel its lag \(1/\omega_v\).</p></div>
+        <p><span data-for="2 7">Command the velocity the path asks for</span>, then correct what is left. <span data-for="3 6">\(K_p\) reacts to the error now</span>, <span data-for="4">\(K_i\) removes a steady offset such as a payload</span>, and <span data-for="5">\(K_d\) damps</span>.</p>
+        <p>The arm responds late. A second version <span data-for="9">looks ahead by the arm's delay \(T_d\)</span> and <span data-for="10">adds the acceleration needed to cancel its lag \(1/\omega_v\)</span>.</p></div>
       <div>
-        <div class="math">$$\begin{aligned}u&=u_{\text{ff}}+K_p\,e+K_i\!\int\! e\,dt+K_d\,\dot e\\e&=q_r-q\end{aligned}$$</div>
-        <div class="math">$$\begin{aligned}u_{\text{ff}}&=\dot q_r(t)\quad\text{or}\\u_{\text{ff}}&=\dot q_r(t+T_d)+\ddot q_r(t+T_d)/\omega_v\end{aligned}$$</div>
-        <dl class="where"><div><dt>\(u_{\text{ff}}\)</dt><dd>feedforward: the simple and the model-based version</dd></div><div><dt>\(T_d,\,1/\omega_v\)</dt><dd>4 ms and 20 ms in our model of the arm</dd></div></dl>
+        <div class="math">$$\begin{aligned}\T{1}{u}&\T{1}{=}\T{2}{u_{\text{ff}}}\T{3}{+K_p\,e}\T{4}{+K_i\!\int\! e\,dt}\T{5}{+K_d\,\dot e}\\\T{6}{e}&\T{6}{=q_r-q}\end{aligned}$$</div>
+        <div class="math">$$\begin{aligned}\T{7}{u_{\text{ff}}}&\T{7}{=\dot q_r(t)}\T{8}{\quad\text{or}}\\\T{8}{u_{\text{ff}}}&\T{8}{=\dot q_r(t}\T{9}{+T_d}\T{8}{)}\T{10}{+\ddot q_r(t+T_d)/\omega_v}\end{aligned}$$</div>
+        <dl class="where"><div data-for="2 7 8"><dt>\(u_{\text{ff}}\)</dt><dd>feedforward: the simple and the model-based version</dd></div><div data-for="9 10"><dt>\(T_d,\,1/\omega_v\)</dt><dd>4 ms and 20 ms in our model of the arm</dd></div></dl>
       </div>
     </div>
 
     <div class="alg">
       <div><h3><span class="key model"></span>Model predictive control (MPC)</h3>
-        <p>Predict the arm over a short horizon and find the whole sequence of commands that tracks best within the speed and acceleration limits. Send only the first command, then solve again with fresh measurements.</p>
-        <p>If the arm moves differently than predicted, something is missing from the model. MPC absorbs it in an offset \(\delta\), which is how it copes with a payload nobody told it about.</p></div>
+        <p><span data-for="2 6">Predict the arm over a short horizon</span> and <span data-for="1">find the whole sequence of commands</span> <span data-for="3">that tracks best</span> <span data-for="7">within the speed and acceleration limits</span>. Send only the first command, then solve again with fresh measurements.</p>
+        <p><span data-for="11">If the arm moves differently than predicted</span>, something is missing from the model. <span data-for="8 9">MPC absorbs it in an offset \(\delta\)</span>, which is how it copes with a payload nobody told it about.</p></div>
       <div>
-        <div class="math">$$\begin{aligned}\min_{u_0,\dots,u_{N-1}}\ \sum_{k=1}^{N}\ &\|q_k-q_{r,k}\|^2+w_v\|v_k-\dot q_{r,k}\|^2\\&+w_u\|u_{k-1}-u_{k-2}\|^2\\[4pt]\text{s.t.}\quad&\dot q=v,\quad \dot v=\omega_v(u+\delta-v)\\&|u|\le \dot q_{\max},\quad |\dot v|\le a_{\max}\end{aligned}$$</div>
-        <div class="math">$$\delta\leftarrow\delta+\gamma\,\frac{v_{\text{measured}}-v_{\text{predicted}}}{b}$$</div>
-        <dl class="where"><div><dt>\(v\)</dt><dd>predicted joint velocity</dd></div><div><dt>\(w_v,w_u\)</dt><dd>weights on velocity error and on abrupt commands</dd></div><div><dt>\(\gamma\)</dt><dd>how fast to trust new evidence, 0 to 1</dd></div><div><dt>\(b\)</dt><dd>effect of a command on velocity in one step</dd></div></dl>
+        <div class="math">$$\begin{aligned}\T{1}{\min_{u_0,\dots,u_{N-1}}\ }\T{2}{\sum_{k=1}^{N}\ }&\T{3}{\|q_k-q_{r,k}\|^2}\T{4}{+w_v\|v_k-\dot q_{r,k}\|^2}\\&\T{5}{+w_u\|u_{k-1}-u_{k-2}\|^2}\\[4pt]\T{6}{\text{s.t.}\quad}&\T{6}{\dot q=v,\quad \dot v=\omega_v(u}\T{8}{+\delta}\T{6}{-v)}\\&\T{7}{|u|\le \dot q_{\max},\quad |\dot v|\le a_{\max}}\end{aligned}$$</div>
+        <div class="math">$$\T{9}{\delta\leftarrow\delta}\T{10}{+\gamma\,}\T{11}{\frac{v_{\text{measured}}-v_{\text{predicted}}}{b}}$$</div>
+        <dl class="where"><div data-for="6"><dt>\(v\)</dt><dd>predicted joint velocity</dd></div><div data-for="4 5"><dt>\(w_v,w_u\)</dt><dd>weights on velocity error and on abrupt commands</dd></div><div data-for="10"><dt>\(\gamma\)</dt><dd>how fast to trust new evidence, 0 to 1</dd></div><div data-for="11"><dt>\(b\)</dt><dd>effect of a command on velocity in one step</dd></div></dl>
       </div>
     </div>
 
     <div class="alg">
       <div><h3><span class="key model"></span>Nonlinear MPC</h3>
-        <p>The same prediction and limits, but the cost is the error of the tool, not of the joints. The controller can then choose which joints to move, which helps near a singularity.</p></div>
+        <p><span data-for="1">The same prediction and limits</span>, but <span data-for="2 3">the cost is the error of the tool, not of the joints</span>. The controller can then choose which joints to move, which helps near a singularity.</p></div>
       <div>
-        <div class="math">$$\begin{aligned}\min_{u_0,\dots,u_{N-1}}\ \sum_{k=1}^{N}\ &\|p(q_k)-p_{r,k}\|^2+w_R\|e_R(q_k)\|^2\\&+w_v\|v_k-\dot q_{r,k}\|^2+w_u\|u_{k-1}-u_{k-2}\|^2\end{aligned}$$</div>
-        <dl class="where"><div><dt>\(p(q)\)</dt><dd>tool position from the joint angles</dd></div><div><dt>\(e_R\)</dt><dd>tool orientation error</dd></div></dl>
+        <div class="math">$$\begin{aligned}\T{1}{\min_{u_0,\dots,u_{N-1}}\ }\T{1}{\sum_{k=1}^{N}\ }&\T{2}{\|p(q_k)-p_{r,k}\|^2}\T{3}{+w_R\|e_R(q_k)\|^2}\\&\T{4}{+w_v\|v_k-\dot q_{r,k}\|^2}\T{5}{+w_u\|u_{k-1}-u_{k-2}\|^2}\end{aligned}$$</div>
+        <dl class="where"><div data-for="2"><dt>\(p(q)\)</dt><dd>tool position from the joint angles</dd></div><div data-for="3"><dt>\(e_R\)</dt><dd>tool orientation error</dd></div></dl>
       </div>
     </div>
 
     <div class="alg">
       <div><h3><span class="key learned"></span>PPO</h3>
-        <p>A neural network \(\pi_\theta\) reads 90 numbers \(o\): the errors, the joint state, the next 0.2&nbsp;s of the path and its own last action. It shifts each joint's velocity by up to 0.5&nbsp;rad/s, 50 times a second.</p>
-        <p>It learns by trial and error. Actions that did better than expected become more likely, and the clip keeps each update from changing the policy too much.</p></div>
+        <p><span data-for="4">A neural network \(\pi_\theta\)</span> <span data-for="5">reads 90 numbers \(o\)</span>: the errors, the joint state, the next 0.2&nbsp;s of the path and its own last action. It <span data-for="2">shifts each joint's velocity</span> <span data-for="3">by up to 0.5&nbsp;rad/s</span>, 50 times a second.</p>
+        <p>It learns by trial and error. <span data-for="7">Actions that did better than expected become more likely</span>, and <span data-for="8">the clip keeps each update from changing the policy too much</span>.</p></div>
       <div>
-        <div class="math">$$u=\dot q_r+0.5\,\pi_\theta(o)$$</div>
-        <div class="math">$$\begin{aligned}&\max_\theta\ \mathbb E\Big[\min\big(\rho\,\hat A,\ \operatorname{clip}(\rho,\,1-\epsilon,\,1+\epsilon)\,\hat A\big)\Big]\\[4pt]&\rho=\frac{\pi_\theta(a\mid o)}{\pi_{\text{old}}(a\mid o)}\end{aligned}$$</div>
-        <dl class="where"><div><dt>\(\hat A\)</dt><dd>how much better an action was than average</dd></div><div><dt>\(\rho\)</dt><dd>how much more likely the new policy makes it</dd></div><div><dt>\(\epsilon\)</dt><dd>0.2, the size of the clip</dd></div></dl>
+        <div class="math">$$\T{1}{u=}\T{2}{\dot q_r}\T{3}{+0.5\,}\T{4}{\pi_\theta}\T{5}{(o)}$$</div>
+        <div class="math">$$\begin{aligned}&\T{6}{\max_\theta\ \mathbb E\Big[}\T{8}{\min\big(}\T{7}{\rho\,\hat A}\T{8}{,\ \operatorname{clip}(\rho,\,1-\epsilon,\,1+\epsilon)\,\hat A\big)}\T{6}{\Big]}\\[4pt]&\T{9}{\rho=\frac{\pi_\theta(a\mid o)}{\pi_{\text{old}}(a\mid o)}}\end{aligned}$$</div>
+        <dl class="where"><div data-for="7 8"><dt>\(\hat A\)</dt><dd>how much better an action was than average</dd></div><div data-for="9"><dt>\(\rho\)</dt><dd>how much more likely the new policy makes it</dd></div><div data-for="8"><dt>\(\epsilon\)</dt><dd>0.2, the size of the clip</dd></div></dl>
       </div>
     </div>
 
     <div class="alg">
       <div><h3><span class="key learned"></span>SAC</h3>
-        <p>The same inputs and outputs, trained another way. SAC maximizes reward and randomness together, so it keeps exploring, and it learns from stored experience instead of throwing it away.</p>
-        <p>Two critics \(Q_1,Q_2\) estimate future reward. Trusting the lower one guards against over-optimism.</p></div>
+        <p>The same inputs and outputs, trained another way. SAC <span data-for="3">maximizes reward</span> <span data-for="4">and randomness together</span>, so it keeps exploring, and it learns from stored experience instead of throwing it away.</p>
+        <p><span data-for="5">Two critics \(Q_1,Q_2\) estimate future reward</span>. <span data-for="7">Trusting the lower one</span> guards against over-optimism.</p></div>
       <div>
-        <div class="math">$$\max_\pi\ \mathbb E\Big[\sum_t\gamma^t\big(r_t+\alpha\,\mathcal H(\pi(\cdot\mid o_t))\big)\Big]$$</div>
-        <div class="math">$$Q_i(o,a)\ \to\ r+\gamma\Big(\min_{j=1,2}Q_j(o',a')-\alpha\log\pi(a'\mid o')\Big)$$</div>
-        <dl class="where"><div><dt>\(r\)</dt><dd>reward for staying on the path smoothly</dd></div><div><dt>\(\mathcal H\)</dt><dd>entropy, a measure of randomness</dd></div><div><dt>\(\alpha\)</dt><dd>weight on randomness, set automatically</dd></div><div><dt>\(\gamma\)</dt><dd>0.98, the value of later reward</dd></div></dl>
+        <div class="math">$$\T{1}{\max_\pi\ \mathbb E\Big[}\T{2}{\sum_t\gamma^t\big(}\T{3}{r_t}\T{4}{+\alpha\,\mathcal H(\pi(\cdot\mid o_t))}\T{2}{\big)}\T{1}{\Big]}$$</div>
+        <div class="math">$$\T{5}{Q_i(o,a)\ \to\ }\T{6}{r}\T{7}{+\gamma\Big(\min_{j=1,2}Q_j(o',a')}\T{8}{-\alpha\log\pi(a'\mid o')}\T{7}{\Big)}$$</div>
+        <dl class="where"><div data-for="3 6"><dt>\(r\)</dt><dd>reward for staying on the path smoothly</dd></div><div data-for="4"><dt>\(\mathcal H\)</dt><dd>entropy, a measure of randomness</dd></div><div data-for="4 8"><dt>\(\alpha\)</dt><dd>weight on randomness, set automatically</dd></div><div data-for="2 7"><dt>\(\gamma\)</dt><dd>0.98, the value of later reward</dd></div></dl>
       </div>
     </div>
 
     <div class="alg">
       <div><h3><span class="key hybrid"></span>Residual PPO and residual SAC</h3>
-        <p>Keep the model-based PID and let the network add a small correction, at most 0.05&nbsp;rad/s per joint. With no correction the arm still tracks, so learning starts from a controller that works.</p></div>
+        <p><span data-for="2">Keep the model-based PID</span> and <span data-for="4">let the network add a small correction</span>, <span data-for="3">at most 0.05&nbsp;rad/s per joint</span>. With no correction the arm still tracks, so learning starts from a controller that works.</p></div>
       <div>
-        <div class="math">$$u=\Pi\big(u_{\text{PID}}+0.05\,\pi_\theta(o)\big)$$</div>
-        <dl class="where"><div><dt>\(u_{\text{PID}}\)</dt><dd>PID with the model-based feedforward above</dd></div><div><dt>\(\Pi\)</dt><dd>keeps the sum within the speed and acceleration limits</dd></div></dl>
+        <div class="math">$$\T{1}{u=}\T{5}{\Pi\big(}\T{2}{u_{\text{PID}}}\T{3}{+0.05\,}\T{4}{\pi_\theta(o)}\T{5}{\big)}$$</div>
+        <dl class="where"><div data-for="2"><dt>\(u_{\text{PID}}\)</dt><dd>PID with the model-based feedforward above</dd></div><div data-for="5"><dt>\(\Pi\)</dt><dd>keeps the sum within the speed and acceleration limits</dd></div></dl>
       </div>
     </div>
 
     <div class="alg">
       <div><h3>One score for all of them</h3>
-        <p>Mostly the squared distance between the tool and its target, plus small terms for effort and jerky torque, and a large penalty for each joint limit broken. We tune gains and choose trained networks with the same \(\mathcal J\).</p></div>
+        <p>Mostly <span data-for="4">the squared distance between the tool and its target</span>, plus small terms for <span data-for="6">effort</span> and <span data-for="7">jerky torque</span>, and <span data-for="2">a large penalty for each joint limit broken</span>. We tune gains and choose trained networks with the same \(\mathcal J\).</p></div>
       <div>
-        <div class="math">$$\begin{aligned}\mathcal J&=\frac{10^4}{N}\sum_{k=1}^{N}c_k+1000\,n\\[2pt]c_k&=\|p_k-p_{r,k}\|^2+(L\,\phi_k)^2\\&\quad+w_\tau\|\tau_k\|^2+w_\Delta\|\tau_k-\tau_{k-1}\|^2\end{aligned}$$</div>
-        <dl class="where"><div><dt>\(\phi\)</dt><dd>tool orientation error; counted on the wrist task only</dd></div><div><dt>\(L\)</dt><dd>0.1 m, so 1&deg; counts like 1.75 mm</dd></div><div><dt>\(\tau\)</dt><dd>joint torque</dd></div><div><dt>\(n\)</dt><dd>joint limits broken, counted every 20 ms</dd></div></dl>
+        <div class="math">$$\begin{aligned}\T{1}{\mathcal J}&\T{1}{=\frac{10^4}{N}\sum_{k=1}^{N}c_k}\T{2}{+1000\,n}\\[2pt]\T{3}{c_k}&\T{3}{=}\T{4}{\|p_k-p_{r,k}\|^2}\T{5}{+(L\,\phi_k)^2}\\&\quad\T{6}{+w_\tau\|\tau_k\|^2}\T{7}{+w_\Delta\|\tau_k-\tau_{k-1}\|^2}\end{aligned}$$</div>
+        <dl class="where"><div data-for="5"><dt>\(\phi\)</dt><dd>tool orientation error; counted on the wrist task only</dd></div><div data-for="5"><dt>\(L\)</dt><dd>0.1 m, so 1&deg; counts like 1.75 mm</dd></div><div data-for="6 7"><dt>\(\tau\)</dt><dd>joint torque</dd></div><div data-for="2"><dt>\(n\)</dt><dd>joint limits broken, counted every 20 ms</dd></div></dl>
       </div>
     </div>
   </div>

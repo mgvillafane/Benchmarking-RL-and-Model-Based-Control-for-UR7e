@@ -33,3 +33,7 @@ python -m http.server 8000 --directory ../ur7e-website
 ```
 
 Check the result at http://localhost:8000, then commit on both branches and push.
+
+## Equations that build up
+
+In `src/p_index.html`, `\T{n}{...}` marks a term of an equation. The terms appear in the order of `n` when the equation comes into view. Text inside `<span data-for="n">` lights up with term `n`.
