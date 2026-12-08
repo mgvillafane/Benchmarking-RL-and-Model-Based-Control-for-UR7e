@@ -53,7 +53,7 @@
       <fieldset class="seg"><legend>Speed</legend><div><label><input type="radio" name="speed" value="0"><span>0.25&times;</span></label><label><input type="radio" name="speed" value="1"><span>0.5&times;</span></label><label><input type="radio" name="speed" value="2"><span>0.75&times;</span></label><label><input type="radio" name="speed" value="3" checked><span>1&times;</span></label></div></fieldset>
     </form>
     <div class="dots"></div>
-    <p class="cap">RMS tool-position error in mm, on a log scale. Median over three seeds. &ldquo;Failed&rdquo; means at least one test run broke the failure rule. PID and MPC track the feasible joint reference. NMPC, PPO and SAC track the original one.</p>
+    <p class="cap">RMS tool-position error in mm, on a log scale. Median over three seeds. &ldquo;Failed&rdquo; means at least one test run broke the failure rule. PID, MPC and the two residual controllers track the feasible joint reference. NMPC, PPO and SAC track the original one. Residual SAC is its last network, after 200,000 steps.</p>
     <details class="data"><summary>Show the numbers as a table</summary>%BENCHTABLE%</details>
     <details class="data"><summary>Show our fairness checks</summary><div class="tbl"><table>
       <thead><tr><th>Figure-8 at full speed</th><th class="n">RMS error (mm)</th></tr></thead>
@@ -70,7 +70,7 @@
     <ul>
       <li><strong>MPC leads the figure-8 and ties with NMPC on the wrist task.</strong> At full speed they reach 0.64 and 0.62&nbsp;mm near the singularity. That lead depends on using the last 5&nbsp;% of joint speed, which our shared limiter keeps from the other controllers. Without it, MPC scores 2.31&nbsp;mm, still ahead of residual PPO at 2.66, and NMPC fails.</li>
       <li><strong>The best plain PPO is about six times behind MPC</strong> on the figure-8, and it fails the wrist task at full speed because it chases a joint path that is too fast to follow.</li>
-      <li><strong>Residual PPO improves the controller it sits on</strong> by 5&ndash;13&nbsp;% on the figure-8, but adds error on the slow wrist runs, where that controller was already accurate.</li>
+      <li><strong>Residual PPO improves the controller it sits on</strong> by 5&ndash;13&nbsp;% on the figure-8, but adds error on the slow wrist runs, where that controller was already accurate. <a href="#residual-sac">Residual SAC</a> barely changes it at full speed.</li>
       <li><strong>On torque control, simulated only, the order is the same:</strong> MPC 0.22&nbsp;mm, the PID and computed-torque controllers 0.53&ndash;0.56, and the two PPO versions 1.23 and 2.57.</li>
     </ul>
   </div>
@@ -104,14 +104,14 @@
 
 <section id="residual-sac">
   <h2>Does a learned correction help?</h2>
-  <div class="prose"><p>Residual PPO improved the controller under it, so we tried the same idea with SAC. PID + model feedforward does the tracking, and SAC may add up to 0.05&nbsp;rad/s per joint. We trained three networks for 200,000 steps each.</p>
-  <p>On robots like the ones in training, the correction changes almost nothing. It helps when conditions get worse: with 3&nbsp;kg of hidden payload or three times the delay, PID + model feedforward fails on its own and survives with the correction. On paths it never saw, the correction gets in the way.</p></div>
+  <div class="prose"><p>Residual PPO improved the controller under it, so we tried the same idea with SAC. PID + model feedforward does the tracking, and SAC may add up to 0.05&nbsp;rad/s per joint. We trained three networks on each task, for 200,000 steps each.</p>
+  <p>On robots like the ones in training, the correction changes almost nothing at full speed, on either task. It helps the figure-8 when conditions get worse: with 3&nbsp;kg of hidden payload or three times the delay, PID + model feedforward fails on its own and survives with the correction. On paths it never saw, the correction gets in the way. It also adds a little error to the wrist task at half speed, from 0.31 to 0.37&nbsp;mm.</p></div>
   <div class="tbl heat">%SACTABLE%</div>
-  <p class="cap">RMS error in mm on the figure-8 at full speed, except for the circle. Median over three networks, each on the same three or four held-out robots as the controller alone. &ldquo;Failed&rdquo; means at least one run broke the failure rule. Learning is not the only fix: adding anti-windup to the same PID <a href="#robust">also removed its failures</a>.</p>
+  <p class="cap">RMS error in mm at full speed, on the figure-8 unless the row says otherwise. Median over three networks, each tested on the same robots as the controller alone: one robot in the 2&nbsp;kg rows, three or four in the others. &ldquo;Failed&rdquo; means at least one run broke the failure rule. Learning is not the only fix: adding anti-windup to the same PID <a href="#robust">also removed its failures</a>.</p>
   <div class="chart">
     <div class="chart-head"><h3>Error during training, compared with no correction</h3><div class="legend"><span><span class="key hybrid"></span>One network</span></div></div>
     <div class="curves">%SACCURVES%</div>
-    <p class="cap">RMS error on validation robots, checked every 20,000 steps. All networks start as no correction, get worse while they explore, and mostly recover. The shared score also counts jerky torque. By that score two of the three figure-8 networks never beat their starting point, so our selection rule would have kept no correction at all. The table shows the final networks instead.</p>
+    <p class="cap">RMS error on validation robots, checked every 20,000 steps. All networks start with no correction. Most get worse while they explore, and four of the six end slightly better than they began. The shared score also counts jerky torque. By that score three of the six never beat their starting point, so our selection rule would have kept no correction for them. The table and the benchmark show the final networks instead.</p>
   </div>
 </section>
 

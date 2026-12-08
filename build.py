@@ -120,7 +120,7 @@ def sac_curves(task, title, total=200):
     for r in csv.DictReader(open(DATA / "residual_sac_learning.csv", encoding="utf8")):
         if r["task"] == task: S.setdefault(r["seed"], []).append((int(r["steps"]) / 1000, float(r["rmse_mm"])))
     S = {k: [(x, 100 * (y / v[0][1] - 1)) for x, y in v] for k, v in S.items()}
-    lo, hi, st = (-20, 60, 20) if task == "figure8" else (-15, 5, 5); W_, H_, L, R_, T, B = 400, 250, 52, 14, 14, 38
+    lo, hi, st = -20, 60, 20; W_, H_, L, R_, T, B = 400, 250, 52, 22, 14, 38
     X = lambda x: L + x / total * (W_ - L - R_); Y = lambda y: T + (hi - y) / (hi - lo) * (H_ - T - B)
     g = "".join(f'<line x1="{L}" x2="{W_ - R_}" y1="{Y(v):.1f}" y2="{Y(v):.1f}" class="{"zero" if v == 0 else "gr"}"/><text x="{L - 8}" y="{Y(v) + 4:.1f}" text-anchor="end">{"+" if v > 0 else "&minus;" if v < 0 else ""}{abs(v)}%</text>' for v in range(lo, hi + 1, st))
     g += "".join(f'<text x="{X(v):.1f}" y="{H_ - B + 20}" text-anchor="middle">{v}k</text>' for v in range(0, total + 1, 50))
@@ -133,7 +133,8 @@ def sac_table():
     B, N = "PID+ModelFF (feasible ref)", "SAC residual"; at = lambda sec, x: [R[sec][c][R[sec]["_head"].index(x)] for c in (B, N)]
     rows = [("Robots like the ones in training", [sac_final("figure8", c) for c in ("base", "residual_sac")]), ("2&nbsp;kg hidden payload", [sac_final("figure8", c, "payload_2kg") for c in ("base", "residual_sac")]),
             ("3&nbsp;kg hidden payload", at("unmodeled payload (kg)", "3")), ("12&nbsp;ms delay instead of 4", at("servo delay (ms)", "12")), ("Servo twice as slow", at("servo time constant (x nominal)", "2")),
-            ("Figure-8 moved to the resting pose", [new_path(c, "figure8_tuck") for c in (B, N)]), ("Circle, a new path", [new_path(c, "circle") for c in (B, N)])]
+            ("Figure-8 moved to the resting pose", [new_path(c, "figure8_tuck") for c in (B, N)]), ("Circle, a new path", [new_path(c, "circle") for c in (B, N)]),
+            ("Wrist task", [sac_final("wrist", c) for c in ("base", "residual_sac")]), ("Wrist task, 2&nbsp;kg hidden payload", [sac_final("wrist", c, "payload_2kg") for c in ("base", "residual_sac")])]
     h = '<table><thead><tr><th>Test</th><th style="text-align:right">PID + model FF alone</th><th style="text-align:right">With the SAC correction</th></tr></thead><tbody>'
     for lab, v in rows:
         print("residual SAC", lab, v); h += f"<tr><td>{lab}</td>" + "".join('<td class="h fail">Failed</td>' if x is None else f'<td class="h" style="{shade(x)}">{x:.2f}</td>' for x in v) + "</tr>"
@@ -158,7 +159,7 @@ wcsv("robot_paths.csv", ["controller", "t_s", "target_x_mm", "target_z_mm", "err
 wcsv("benchmark.csv", ["task", "load", "controller", "rmse_mm_0.25x", "rmse_mm_0.5x", "rmse_mm_0.75x", "rmse_mm_1x"],
      [[k.split("|")[0], {"held": "held-out robots", "ood": "+2 kg payload"}[k.split("|")[1]], c] + [fmt(x) for x in v] for k, t in SETS.items() for c, v in V[t].items() if c != "_head"])
 
-for f in ("new_paths.csv", "residual_sac_learning.csv"): shutil.copy(DATA / f, A / "data" / f)
+for f in ("new_paths.csv", "residual_sac_learning.csv", "residual_sac_runs.csv"): shutil.copy(DATA / f, A / "data" / f)
 
 # ---------- media ----------
 for f in (A / "media").iterdir(): f.unlink()
