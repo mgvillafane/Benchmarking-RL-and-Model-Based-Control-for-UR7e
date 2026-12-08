@@ -39,7 +39,7 @@
       <tr><td><strong>Same information</strong></td><td>The same joint reference and 0.2&nbsp;s look-ahead, the same sensor noise, and the nominal robot model only. No controller sees the true payload or friction.</td></tr>
       <tr><td><strong>Same score</strong></td><td>One cost for everyone: squared tool error plus small effort and smoothness terms, with a penalty for breaking speed or acceleration limits.</td></tr>
       <tr><td><strong>Same failure rule</strong></td><td>A joint error above 0.5&nbsp;rad, a runaway cost or an invalid state ends the run for any controller, and the run counts as failed.</td></tr>
-      <tr><td><strong>Properly tuned</strong></td><td>Optuna searches each model-based controller's gains until they stop improving, for three seeds.</td></tr>
+      <tr><td><strong>Properly tuned</strong></td><td>Optuna searches each model-based controller's gains until they stop improving or reach 200 trials, for three seeds.</td></tr>
       <tr><td><strong>Tested on unseen robots</strong></td><td>Four randomized robots held out from tuning, plus a 2&nbsp;kg payload outside the training range.</td></tr>
       <tr><td><strong>Safe on the real arm</strong></td><td>One safety layer around every controller, with speed and acceleration limits and automatic stops.</td></tr>
     </tbody></table></div>
@@ -84,7 +84,7 @@
     <h3 style="margin-top:0">Robustness</h3>
     <p>We changed one thing at a time without re-tuning: a slower servo, more delay, heavier links, extra payload. With 3&nbsp;kg of unexpected payload, MPC went from 0.23 to 0.49&nbsp;mm and PPO from 1.39 to 7.84&nbsp;mm. Predictive control has its own weak spot: with three times the expected delay, MPC rose to 3.19&nbsp;mm while PID + gravity stayed at 0.57. The <a href="results.html#robust">full table</a> shows no controller is best everywhere.</p>
     <h3>Durability</h3>
-    <p>Jittery commands make noise and add wear to gearboxes. On the arm, MPC changed its command by about 1.3&nbsp;mrad/s per 10&nbsp;ms step, against 12&ndash;25 for PID + gravity and 20 for PPO, at the same speed. The PID runs buzzed audibly.</p>
+    <p>Jittery commands make noise and add wear to gearboxes. On the arm at 0.1&times; speed, MPC's command changed by 4&ndash;5&nbsp;mrad/s every 10&nbsp;ms, all six joints together. PID + gravity changed by 40&ndash;65 and PPO by 57&ndash;58. The PID runs buzzed audibly.</p>
     <h3>Efficiency</h3>
     <p>All three fit easily in the 10&nbsp;ms loop on the lab computer: 0.2&nbsp;ms per decision for PID, 0.6 for PPO and 1.9 for MPC. Setup cost differs more. Tuning a model-based controller took 700 to 10,000 seconds of simulated time per seed; training PPO took 20,000.</p>
   </div>
@@ -93,7 +93,7 @@
 </div>
 </main>
 <footer class="foot"><div class="wrap">
-<div><a class="brand" href="./"><svg viewBox="0 0 40 24" fill="none" aria-hidden="true"><path d="M20 12C15 5 11 3.5 8 3.5a6.5 8.5 0 0 0 0 17c3 0 7-1.500 12-8.500" stroke="#244ac4" stroke-width="3" stroke-linecap="round"/><path d="M20 12c5-7 9-8.500 12-8.500a6.500 8.500 0 0 1 0 17c-3 0-7-1.500-12-8.500" stroke="#c95414" stroke-width="3" stroke-linecap="round"/></svg>UR7e Benchmark</a><p>Final project for EECS 106A/206A at UC Berkeley, Fall 2026. A fair comparison of learned and model-based control on a real robot arm.</p><p class="by">By Ryan Salman, Marcos Gomez Villafane, Mihir Kulkarni, Maria Vlahos and Tyler Chen.</p></div>
+<div><a class="brand" href="./"><svg viewBox="0 0 40 24" fill="none" aria-hidden="true"><path d="M20 12C15 5 11 3.5 8 3.5a6.5 8.5 0 0 0 0 17c3 0 7-1.500 12-8.500" stroke="#244ac4" stroke-width="3" stroke-linecap="round"/><path d="M20 12c5-7 9-8.500 12-8.500a6.500 8.500 0 0 1 0 17c-3 0-7-1.500-12-8.500" stroke="#c95414" stroke-width="3" stroke-linecap="round"/></svg>UR7e Benchmark</a><p>Final project for EECS 106A/206A at UC Berkeley, Fall 2026. A fair comparison of learned and model-based control on a real robot arm.</p><p class="by">By Ryan Salman, Marcos Gomez Villafane, Mihir Kulkarni, Maria Vlahos and Tyler Chen. Project proposed by Valmik, Sastry Group.</p></div>
 <div><h2>Pages</h2><ul><li><a href="./">Introduction</a></li><li><a href="design.html">Design</a></li><li><a href="implementation.html">Implementation</a></li><li><a href="results.html">Results</a></li><li><a href="conclusion.html">Conclusion</a></li><li><a href="materials.html">Materials</a></li></ul></div>
 <div><h2>Links</h2><ul><li><a href="https://github.com/mgvillafane/Benchmarking-RL-and-Model-Based-Control-for-UR7e">Website source on GitHub</a></li><li><a href="https://arxiv.org/abs/2506.17832">Leveling the Playing Field (paper)</a></li><li><a href="materials.html#media">Videos and data</a></li></ul></div>
 </div></footer>
