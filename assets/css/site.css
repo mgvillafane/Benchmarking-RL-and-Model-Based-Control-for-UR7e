@@ -207,6 +207,23 @@ details.data .tbl { margin-block: 12px 0; }
 .where dt { flex: none; min-width: 44px; color: var(--ink); font-weight: 500; }
 .where dd { margin: 0; }
 
+.alg { --c: var(--model); --w: #dfe7fc; }
+.alg:has(h3 .key.learned) { --c: var(--learned); --w: #fbe3d4; }
+.alg:has(h3 .key.hybrid) { --c: var(--hybrid); --w: #d3eeea; }
+.alg:not(:has(h3 .key)) { --c: var(--ink); --w: #e3e7ee; }
+.alg > div:last-child { position: relative; }
+.alg [data-t] { position: relative; transition: opacity 0.18s, color 0.18s; }
+.alg [data-for] { border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background-color 0.18s; }
+.alg [data-t].lit { color: var(--c); }
+.alg [data-for].lit { background-color: var(--w); }
+.alg.pick [data-t]:not(.lit) { opacity: 0.3; }
+.hint { display: none; }
+.js .hint { display: block; }
+.replay { position: absolute; right: 0; top: -32px; font: 500 13px/1 var(--sans); color: var(--ink-2); background: none; border: 0; padding: 7px 2px; cursor: pointer; opacity: 0; transition: opacity 0.18s; }
+.replay:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.alg:hover .replay, .replay:focus-visible { opacity: 1; }
+@media (hover: none) { .replay { display: none; } }
+
 /* ---------- code ---------- */
 pre { margin: 0; background: #14171d; color: #e4e8ef; border-radius: var(--radius); padding: 20px 22px; overflow-x: auto; font: 400 13.5px/1.7 var(--mono); }
 pre code { background: none; padding: 0; font-size: inherit; overflow-wrap: normal; }
@@ -252,7 +269,7 @@ pre .c { color: #8f99aa; }
 .dots-name { font: 500 14.5px/1.2 var(--sans); padding-right: 14px; display: flex; align-items: center; }
 .dots-track { position: relative; height: 100%; border-bottom: 1px solid var(--line); }
 .dots-mark { position: absolute; top: 50%; width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-radius: 50%; box-shadow: 0 0 0 2px #fff; transition: left 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
-.dots-val { position: absolute; top: 50%; transform: translateY(-50%); margin-left: 14px; font: 500 13.5px/1 var(--mono); color: var(--ink); transition: left 0.45s cubic-bezier(0.22, 1, 0.36, 1); white-space: nowrap; }
+.dots-val { position: absolute; top: 50%; transform: translateY(-50%); margin-left: 14px; font: 500 13.5px/1 var(--mono); color: var(--ink); transition: left 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s; white-space: nowrap; }
 .dots-row.fail .dots-mark { background: #fff !important; box-shadow: inset 0 0 0 2px var(--ink-3); }
 .dots-row.fail .dots-val { color: var(--ink-2); font-family: var(--sans); }
 .curves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 32px; margin-top: 12px; }
@@ -359,8 +376,24 @@ pre .c { color: #8f99aa; }
   .seg { flex-wrap: wrap; } .seg legend { float: none; width: 100%; padding-bottom: 8px; }
   .trace-bar { padding: 16px; } .trace-bar label { flex-wrap: wrap; gap: 4px 12px; } .trace-bar input[type="range"] { flex-basis: 60%; }
 }
+/* ---------- motion: site.js adds .wait until a block first comes into view ---------- */
+.math.wait [data-t], .flow.wait .flow-row > *, .flow.wait .flow-back, .arm.wait .pin, .arm.wait li, .heat.wait td.h, .versus.wait .what, .versus.wait .big, .walk > li.wait, .dots.still.wait .tick, .dots.still.wait .dots-mark, svg.wait .sweep, .dots.wait .dots-val { opacity: 0; }
+.dots.wait:not(.still) .dots-mark { left: 0 !important; }
+@supports (interpolate-size: allow-keywords) {
+  details.data { interpolate-size: allow-keywords; }
+  details.data::details-content { height: 0; overflow: clip; transition: height 0.35s cubic-bezier(0.22, 1, 0.36, 1), content-visibility 0.35s allow-discrete; }
+  details.data[open]::details-content { height: auto; }
+}
+@view-transition { navigation: auto; }
+.top { view-transition-name: top; }
+.nav a[aria-current="page"]::after { view-transition-name: here; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.28s; }
+::view-transition-group(here) { animation-duration: 0.4s; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+
 @media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
+@media print { .wait, .wait * { opacity: 1 !important; transition: none !important; } }
 @media print { .top, .menu, .toc, .trace-bar, .controls { display: none !important; } .doc { display: block; } }
