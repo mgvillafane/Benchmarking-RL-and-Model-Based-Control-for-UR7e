@@ -85,6 +85,19 @@
   <p class="cap">RMS error in mm on the figure-8 at full speed, velocity interface, three held-out robots and three seeds. The learned controllers only run at the rate they were trained for. &ldquo;Improved&rdquo; PID + model feedforward adds anti-windup, which removed all its failures.</p>
 </section>
 
+<section id="residual-sac">
+  <h2>Does a learned correction help?</h2>
+  <div class="prose"><p>Residual PPO improved the controller under it, so we tried the same idea with SAC. PID + model feedforward does the tracking, and SAC may add up to 0.05&nbsp;rad/s per joint. We trained three networks for 200,000 steps each.</p>
+  <p>On robots like the ones in training, the correction changes almost nothing. It helps when conditions get worse: with 3&nbsp;kg of hidden payload or three times the delay, PID + model feedforward fails on its own and survives with the correction. On paths it never saw, the correction gets in the way.</p></div>
+  <div class="tbl heat">%SACTABLE%</div>
+  <p class="cap">RMS error in mm on the figure-8 at full speed, except for the circle. Median over three networks, each on the same three or four held-out robots as the controller alone. &ldquo;Failed&rdquo; means at least one run broke the failure rule. Learning is not the only fix: adding anti-windup to the same PID <a href="#robust">also removed its failures</a>.</p>
+  <div class="chart">
+    <div class="chart-head"><h3>Error during training, compared with no correction</h3><div class="legend"><span><span class="key hybrid"></span>One network</span></div></div>
+    <div class="curves">%SACCURVES%</div>
+    <p class="cap">RMS error on validation robots, checked every 20,000 steps. All networks start as no correction, get worse while they explore, and mostly recover. The shared score also counts jerky torque. By that score two of the three figure-8 networks never beat their starting point, so our selection rule would have kept no correction at all. The table shows the final networks instead.</p>
+  </div>
+</section>
+
 <section id="learning">
   <h2>Watching PPO learn</h2>
   <div class="duo">
@@ -102,9 +115,9 @@
 <section id="pose">
   <h2>New places and new paths</h2>
   <div class="prose"><p>What happens when the job changes after tuning or training? In simulation we moved the same figure-8 to the other side of the base, around the arm's resting pose. Then we asked for a circle, which none of these controllers had been tuned or trained on.</p>
-  <p>The model-based controllers did not notice. Neither did residual PPO, because the controller underneath does most of the work. PPO on its own had only seen one path in one place, and its error more than tripled when that path moved.</p></div>
+  <p>The model-based controllers did not notice. Residual PPO held up too, because the controller underneath does most of the work. Residual SAC lost some accuracy on both. PPO on its own had only seen one path in one place, and its error more than tripled when that path moved.</p></div>
   <div class="tbl heat">%NEWPATHS%</div>
-  <p class="cap">RMS error in mm at full speed, averaged over four held-out robots. Model-based rows are medians over three tuning seeds. The learned rows are one trained network each, the only ones we had at hand; this PPO is weaker than the benchmark's median of 1.38&nbsp;mm. On the real arm, MPC and PID + gravity have run the moved figure-8 at <a href="#filmed">0.1 and 0.15&times; speed</a>.</p>
+  <p class="cap">RMS error in mm at full speed, averaged over four held-out robots. Model-based rows and residual SAC are medians over three seeds. Residual PPO and PPO are one trained network each, the only ones we had at hand; this PPO is weaker than the benchmark's median of 1.38&nbsp;mm. On the real arm, MPC and PID + gravity have run the moved figure-8 at <a href="#filmed">0.1 and 0.15&times; speed</a>.</p>
   <figure>
     <div class="media"><video controls muted playsinline preload="none" poster="assets/media/new_pose.jpg" width="1600" height="700"><source src="assets/media/new_pose.mp4" type="video/mp4"></video></div>
     <figcaption><b>The moved figure-8.</b> MPC stays on the path. PPO drifts off it and tilts the gripper. Simulated at full speed on one held-out robot, shown two times slower and at true scale.</figcaption>
