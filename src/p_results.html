@@ -11,7 +11,11 @@
       <figcaption><b>At 0.15&times; speed.</b> The last 13 seconds, in real time.</figcaption>
     </figure>
   </div>
-  <p class="cap">We steadied the handheld footage on the marker under the arm. The blue line shows the motion; it is not a measurement. By eye the two controllers look the same, so the numbers below come from the arm's joint sensors, two days earlier at the original place.</p>
+  <p class="cap">We steadied the handheld footage on the marker under the arm. The blue line shows the motion; it is not a measurement. By eye the two controllers look the same. The arm's joint sensors tell them apart:</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Controller</th><th class="n">Speed</th><th class="n">RMS error (mm)</th><th class="n">Peak (mm)</th><th>Run</th></tr></thead>
+    <tbody>%HWMOVED%</tbody></table></div>
+  <p class="cap">Lab UR7e, Dec&nbsp;6, the figure-8 moved to the resting pose, one run per row. The slider was at 40&nbsp;% for 0.1&times; and 60&nbsp;% for 0.15&times;. PID + gravity used a quarter of its tuned integral gain. MPC's 0.1&times; run started 8&nbsp;mm off the path and closed the gap in 0.14&nbsp;s; from the first second on, its RMS error was 0.09&nbsp;mm. Its 0.08&nbsp;mm at 0.15&times; is the smallest RMS error of any run on the arm. The same evening we ran PID + gravity six more times at the original place, to test a halved derivative gain (see <a href="conclusion.html#difficulties">what went wrong</a>). Every live run from that evening is in the <a href="assets/data/robot_runs.csv">robot runs CSV</a>.</p>
   <h3 id="stopped">The run that stopped itself</h3>
   <div class="prose"><p>Residual PPO is the best learned controller in our benchmark, and in our simulated rehearsal it finished this path with 0.13&nbsp;mm of error. On the arm it followed the path for about three seconds, then the gripper dipped by several centimetres. Our safety check stopped the run at 3.4 seconds. We ran it once and have not found the cause.</p></div>
   <figure>

@@ -14,7 +14,7 @@ Website for our EECS 106A/206A final project at UC Berkeley, Fall 2026: a fair c
 | Path on `main` | Contents |
 |---|---|
 | `src/` | One HTML body per page, plus the stylesheet and the chart code |
-| `data/` | The numbers behind the charts and tables: lab logs from Dec 3 and 4, 2026, and the benchmark's result tables |
+| `data/` | The numbers behind the charts and tables: lab logs from Dec 3, 4 and 6, 2026, and the benchmark's result tables |
 | `media/` | Videos and pictures |
 | `build.py`, `tex.js`, `comm.py` | Assemble the pages, typeset the equations and draw the ROS 2 diagram |
 | `tools/` | Scripts that rendered the videos and exported the logs. They need the project's simulator |

@@ -85,6 +85,13 @@ def hwrows():
             j = lambda k, n: ", ".join(f"{x[k]:.{n}f}" for x in r)
             out += f'<tr><td><span class="key {fam}"></span>{lab}</td><td class="n">{sp}&times;</td><td class="n">{len(r)}</td><td class="n">{j("rmse", 2)}</td><td class="n">{j("peak", 1)}</td><td class="n">{j("ori", 2)}</td></tr>'
     return out
+def hwrows_moved():                    # Dec 6: the figure-8 moved to the resting pose, one run per row
+    out = ""
+    for ctrl, lab, fam in (("MPC (feasible ref)", "MPC", "model"), ("PID+g", "PID + gravity", "model"), ("PPO residual", "Residual PPO", "hybrid")):
+        for r in sorted((x for x in hw["runs"] if x["controller"] == ctrl and "figure8_tuck" in x["file"]), key=lambda x: x["speed"]):
+            note = "Finished" if r["done"] >= 1 else f"Stopped at {r['n'] * r['dt_ms'] / 1000:.1f}&nbsp;s"
+            out += f'<tr><td><span class="key {fam}"></span>{lab}</td><td class="n">{r["speed"]}&times;</td><td class="n">{r["rmse"]:.2f}</td><td class="n">{r["peak"]:.1f}</td><td>{note}</td></tr>'
+    return out
 
 # ---------- simulated prediction next to each robot run ----------
 def sim_vs_robot():
@@ -159,10 +166,10 @@ site = dict(trace={k: {x: v[x] for x in ("t", "rx", "rz", "ex", "ez", "rmse", "p
             comm={k: {x: v[x] for x in ("ms", "read", "asked", "sent", "goal", "first")} for k, v in COMM.items()})
 (A / "js/data.js").write_text("/* Generated from the lab logs (Dec 3-4, 2026) and the benchmark's committed result tables. */\nwindow.SITE_DATA=" + json.dumps(site, separators=(",", ":")) + ";\n", encoding="utf8")
 def wcsv(name, head, rows):
-    with open(A / "data" / name, "w", newline="", encoding="utf8") as f: w = csv.writer(f); w.writerow(head); w.writerows(rows)
+    with open(A / "data" / name, "w", newline="", encoding="utf8") as f: w = csv.writer(f, lineterminator="\n"); w.writerow(head); w.writerows(rows)
 def stamp(f): m = re.search(r"_(\d{4})(\d\d)(\d\d)_(\d\d)(\d\d)(\d\d)", f); return "{}-{}-{} {}:{}:{}".format(*m.groups())
-wcsv("robot_runs.csv", ["time", "controller", "speed", "path_completed", "rmse_mm", "peak_mm", "tilt_rms_deg", "max_joint_error_rad", "median_compute_ms", "median_loop_ms", "p99_loop_ms", "gains"],
-     [[stamp(r["file"]), r["controller"], r["speed"], round(r["done"], 3), r["rmse"], r["peak"], r["ori"], r["joint_peak"], r["compute_ms"], r["dt_ms"], r["dt_p99"], r["gains"] or "trained policy"] for r in sorted(hw["runs"], key=lambda r: stamp(r["file"]))])
+wcsv("robot_runs.csv", ["time", "controller", "task", "speed", "path_completed", "rmse_mm", "peak_mm", "tilt_rms_deg", "max_joint_error_rad", "median_compute_ms", "median_loop_ms", "p99_loop_ms", "gains"],
+     [[stamp(r["file"]), r["controller"], "figure8_tuck" if "figure8_tuck" in r["file"] else "figure8", r["speed"], round(r["done"], 3), r["rmse"], r["peak"], r["ori"], r["joint_peak"], r["compute_ms"], r["dt_ms"], r["dt_p99"], r["gains"] or "trained policy"] for r in sorted(hw["runs"], key=lambda r: stamp(r["file"]))])
 wcsv("robot_paths.csv", ["controller", "t_s", "target_x_mm", "target_z_mm", "error_x_mm", "error_y_mm", "error_z_mm"],
      [[k, v["t"][i], v["rx"][i], v["rz"][i], v["ex"][i], v["ey"][i], v["ez"][i]] for k, v in hw["trace"].items() for i in range(len(v["t"]))])
 wcsv("benchmark.csv", ["task", "load", "controller", "rmse_mm_0.25x", "rmse_mm_0.5x", "rmse_mm_0.75x", "rmse_mm_1x"],
@@ -186,7 +193,7 @@ LOGO = '<svg viewBox="0 0 40 24" fill="none" aria-hidden="true"><path d="M20 12C
 ARROW = '<svg class="arr" viewBox="0 0 22 12" fill="none" aria-hidden="true"><path d="M0 6h19M14 1l6 5-6 5" stroke="currentColor" stroke-width="1.6"/></svg>'
 PINS = json.loads((DATA / "pins.json").read_text())
 PINS = "".join(f'<span class="pin" style="left:{100 * x:.1f}%;top:{100 * y:.1f}%" aria-hidden="true">{i + 1}</span>' for i, (x, y) in enumerate(PINS))
-SUB = {"%ARROW%": ARROW, "%PINS%": PINS, "%HWROWS%": hwrows(), "%BENCHTABLE%": bench_table(), "%HEAT%": heat(), "%SIMREAL%": sim_vs_robot(), "%NEWPATHS%": new_paths(), "%SACCURVES%": sac_charts(), "%SACTABLE%": sac_table(), "%COMM%": comm.diagram(), **{f"%LIM_{c}%": limited(c) for c in COMM}}
+SUB = {"%ARROW%": ARROW, "%PINS%": PINS, "%HWROWS%": hwrows(), "%HWMOVED%": hwrows_moved(), "%BENCHTABLE%": bench_table(), "%HEAT%": heat(), "%SIMREAL%": sim_vs_robot(), "%NEWPATHS%": new_paths(), "%SACCURVES%": sac_charts(), "%SACTABLE%": sac_table(), "%COMM%": comm.diagram(), **{f"%LIM_{c}%": limited(c) for c in COMM}}
 def tex(body):
     """Typeset \\(...\\) and $$...$$ with KaTeX at build time."""
     pat = re.compile(r"\$\$(.+?)\$\$|\\\((.+?)\\\)", re.S); found = [(m[0] or m[1], bool(m[0])) for m in pat.findall(body)]
