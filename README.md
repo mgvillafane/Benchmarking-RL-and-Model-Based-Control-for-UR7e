@@ -19,7 +19,7 @@ Website for our EECS 106A/206A final project at UC Berkeley, Fall 2026: a fair c
 | `build.py`, `tex.js`, `comm.py` | Assemble the pages, typeset the equations and draw the ROS 2 diagram |
 | `tools/` | Scripts that rendered the videos and exported the logs. They need the project's simulator |
 
-The simulator, controllers, training code and ROS 2 package are in the team's project repository, which is private.
+The simulator, controllers, training code and ROS 2 package are in the team's project repository: https://github.com/Ryan032174/eecs106a-fa26-final-project
 
 ## Change the site
 
