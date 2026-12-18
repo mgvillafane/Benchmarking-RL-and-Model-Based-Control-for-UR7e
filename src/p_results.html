@@ -15,9 +15,9 @@
   <div class="tbl"><table>
     <thead><tr><th>Controller</th><th class="n">Speed</th><th class="n">RMS error (mm)</th><th class="n">Peak (mm)</th><th>Run</th></tr></thead>
     <tbody>%HWMOVED%</tbody></table></div>
-  <p class="cap">Lab UR7e, Dec&nbsp;6, the figure-8 moved to the resting pose, one run per row. The slider was at 40&nbsp;% for 0.1&times; and 60&nbsp;% for 0.15&times;. PID + gravity used a quarter of its tuned integral gain. MPC's 0.1&times; run started 8&nbsp;mm off the path and closed the gap in 0.14&nbsp;s; from the first second on, its RMS error was 0.09&nbsp;mm. Its 0.08&nbsp;mm at 0.15&times; is the smallest RMS error of any run on the arm. The same evening we ran PID + gravity six more times at the original place, to test a halved derivative gain (see <a href="conclusion.html#difficulties">what went wrong</a>). Every live run from that evening is in the <a href="assets/data/robot_runs.csv">robot runs CSV</a>.</p>
+  <p class="cap">Lab UR7e, Dec&nbsp;6, the figure-8 moved to the resting pose, one run per row. The slider was at 40&nbsp;% for 0.1&times; and 60&nbsp;% for 0.15&times;. PID + gravity used a quarter of its tuned integral gain. MPC's 0.1&times; run started 8&nbsp;mm off the path and closed the gap in about 0.15&nbsp;s; from the first second on, its RMS error was 0.09&nbsp;mm. Its 0.08&nbsp;mm at 0.15&times; is the smallest RMS error of any run on the arm. The same evening we ran PID + gravity six more times at the original place, to test a halved derivative gain (see <a href="conclusion.html#difficulties">what went wrong</a>). Every live run from that evening is in the <a href="assets/data/robot_runs.csv">robot runs CSV</a>.</p>
   <h3 id="stopped">The run that stopped itself</h3>
-  <div class="prose"><p>Residual PPO is the best learned controller in our benchmark, and in our simulated rehearsal it finished this path with 0.13&nbsp;mm of error. On the arm it followed the path for about three seconds, then the gripper dipped by several centimetres. Our safety check stopped the run at 3.4 seconds. We ran it once and have not found the cause.</p></div>
+  <div class="prose"><p>Residual PPO is the best learned controller in our benchmark, and in our simulated rehearsal it finished this path with 0.13&nbsp;mm of error. On the arm it followed the path for about three seconds, then it began to oscillate and swung almost 4&nbsp;cm off the path. Our safety check stopped the run at 3.4 seconds. We ran it once and have not found the cause.</p></div>
   <figure>
     <div class="media"><video controls muted playsinline preload="none" poster="assets/media/residual_stop.jpg" width="1284" height="936"><source src="assets/media/residual_stop.mp4" type="video/mp4"></video></div>
     <figcaption><b>Residual PPO and MPC on the same path.</b> Two separate runs at 0.1&times; speed, lined up at the start and shown in real time.</figcaption>
@@ -144,14 +144,14 @@
     <figcaption><b>The moved figure-8.</b> MPC stays on the path. PPO drifts off it and tilts the gripper. Simulated at full speed on one held-out robot, shown two times slower and at true scale.</figcaption>
   </figure>
   <h3>A figure-8 with corners</h3>
-  <div class="prose"><p>We also drew the figure-8 with straight lines. Each of its four corners asks for about 1,900&nbsp;rad/s&sup2;, and the arm can give 40, so nothing can follow it exactly. MPC does best because it sees each corner 0.2 seconds ahead. Controllers that copy the path's velocity take the full jump.</p></div>
+  <div class="prose"><p>We also drew the figure-8 with straight lines. Each of its four corners asks for about 1,900&nbsp;rad/s&sup2;, and our servo model allows 40, so nothing can follow it exactly. MPC does best because it sees each corner 0.2 seconds ahead. Controllers that copy the path's velocity take the full jump.</p></div>
   <div style="margin:22px 0 6px"><svg viewBox="0 0 300 160" width="300" height="160" role="img" aria-label="The smooth figure-8, dashed, and the same figure drawn with straight lines and four corners" style="max-width:100%;height:auto"><path d="M150 80C190 10 270 0 270 80S190 150 150 80 30 0 30 80s80 70 120 0Z" fill="none" stroke="#a3aab7" stroke-width="2" stroke-dasharray="5 5"/><path d="M30 25 270 135V25L30 135Z" fill="none" stroke="#16181d" stroke-width="2.500" stroke-linejoin="round"/></svg></div>
   <div class="tbl"><table>
     <thead><tr><th>RMS error (mm)</th><th class="n">Smooth, 0.25&times;</th><th class="n">Corners, 0.25&times;</th><th class="n">Smooth, 1&times;</th><th class="n">Corners, 1&times;</th></tr></thead>
     <tbody>
       <tr><td><span class="key model"></span>MPC</td><td class="n">0.12</td><td class="n">0.16</td><td class="n">0.21</td><td class="n">6.6</td></tr>
       <tr><td><span class="key model"></span>PID + gravity</td><td class="n">0.16</td><td class="n">1.27</td><td class="n">0.39</td><td class="n">34</td></tr>
-      <tr><td><span class="key model"></span>PID + model FF</td><td class="n">0.18</td><td class="n">Failed</td><td class="n">0.54</td><td class="n">Failed</td></tr>
+      <tr><td><span class="key model"></span>PID + model FF, original</td><td class="n">0.18</td><td class="n">Failed</td><td class="n">0.54</td><td class="n">Failed</td></tr>
       <tr><td><span class="key hybrid"></span>Residual PPO</td><td class="n">0.09</td><td class="n">1.59</td><td class="n">0.21</td><td class="n">Failed</td></tr>
       <tr><td><span class="key learned"></span>PPO</td><td class="n">1.18</td><td class="n">1.55</td><td class="n">2.8</td><td class="n">20.6</td></tr>
     </tbody></table></div>

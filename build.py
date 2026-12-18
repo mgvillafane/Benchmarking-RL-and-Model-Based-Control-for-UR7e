@@ -26,8 +26,8 @@ def tables(md):
     return out
 V = tables(show("summary_velocity.md"))
 CTRL = [("MPC (feasible ref)", "MPC", "model", "Decides at 250 Hz"), ("NMPC", "Nonlinear MPC", "model", "Minimizes tool error directly, 100 Hz"),
-        ("PID+g (feasible ref)", "PID + gravity", "model", "125 Hz"), ("PID+ModelFF refined (feasible ref)", "PID + model FF", "model", "Inverts servo lag and delay, with anti-windup, 500 Hz"),
-        ("VelPID+FF (feasible ref)", "PID + feedforward", "model", "500 Hz"), ("PPO residual", "Residual PPO", "hybrid", "PPO correction on PID + model FF"),
+        ("PID+g (feasible ref)", "PID + gravity", "model", "125 Hz"), ("PID+ModelFF refined (feasible ref)", "PID + model FF, improved", "model", "Inverts servo lag and delay, with anti-windup, 500 Hz"),
+        ("VelPID+FF (feasible ref)", "PID + feedforward", "model", "500 Hz"), ("PPO residual", "Residual PPO", "hybrid", "PPO correction on the original PID + model FF"),
         ("PPO (tracking reward)", "PPO", "learned", "Tracking reward, 1M steps, 50 Hz"), ("PPO", "PPO, shared cost", "learned", "Trained on the rescaled shared cost, 3M steps"),
         ("SAC (tracking reward)", "SAC", "learned", "Tracking reward, 1M steps, 50 Hz")]
 SETS = {"figure8|held": "figure8: held-out randomized plants", "figure8|ood": "figure8: unmodeled +2 kg payload (out of distribution)",
@@ -43,7 +43,7 @@ def sac_final(task, case, scenario="heldout", speed="1.0"):
 SAC_DONE = {(r["task"], r["seed"]) for r in csv.DictReader(open(DATA / "residual_sac_runs.csv", encoding="utf8")) if r["network"] == "final"} == {(t, s) for t in ("figure8", "wrist") for s in "012"}
 if SAC_DONE:
     for k, t in SETS.items(): V[t]["SAC residual"] = [sac_final(k.split("|")[0], "residual_sac", {"held": "heldout", "ood": "payload_2kg"}[k.split("|")[1]], v) for v in ("0.25", "0.5", "0.75", "1.0")]
-    CTRL.insert(6, ("SAC residual", "Residual SAC", "hybrid", "SAC correction on PID + model FF, 200k steps"))
+    CTRL.insert(6, ("SAC residual", "Residual SAC", "hybrid", "SAC correction on the original PID + model FF, 200k steps"))
 bench = dict(controllers=[dict(id=c[0], label=c[1], family=c[2], note=c[3]) for c in CTRL], values={k: {c[0]: V[t][c[0]] for c in CTRL} for k, t in SETS.items()})
 
 fmt = lambda v: "Failed" if v is None else f"{v:.2f}"
@@ -114,7 +114,7 @@ def new_path(c, t, speed="1.0"):     # mean over robots, then median over seeds;
 def new_paths(speed="1.0"):
     rows = [r for r in csv.DictReader(open(DATA / "new_paths.csv", encoding="utf8")) if r["speed"] == speed]; T = ("figure8", "figure8_tuck", "circle")
     h = '<table><thead><tr><th>Controller</th><th style="text-align:right">Original figure-8</th><th style="text-align:right">Moved to the resting pose</th><th style="text-align:right">Circle, a new path</th></tr></thead><tbody>'
-    for c, lab, fam in (("MPC (feasible ref)", "MPC", "model"), ("PID+g (feasible ref)", "PID + gravity", "model"), ("PID+ModelFF refined (feasible ref)", "PID + model FF", "model"),
+    for c, lab, fam in (("MPC (feasible ref)", "MPC", "model"), ("PID+g (feasible ref)", "PID + gravity", "model"), ("PID+ModelFF refined (feasible ref)", "PID + model FF, improved", "model"),
                         ("PPO residual (published)", "Residual PPO", "hybrid"), ("SAC residual", "Residual SAC", "hybrid"), ("PPO (published, tracking)", "PPO", "learned")):
         if not any(r["controller"] == c for r in rows): continue
         v = [new_path(c, t, speed) for t in T]; h += f'<tr><td><span class="key {fam}"></span>{lab}</td>' + "".join('<td class="h fail">Failed</td>' if x is None else f'<td class="h" style="{shade(x)}">{x:.2f}</td>' for x in v) + "</tr>"
@@ -144,7 +144,7 @@ def sac_table():
             ("3&nbsp;kg hidden payload", at("unmodeled payload (kg)", "3")), ("12&nbsp;ms delay instead of 4", at("servo delay (ms)", "12")), ("Servo twice as slow", at("servo time constant (x nominal)", "2")),
             ("Figure-8 moved to the resting pose", [new_path(c, "figure8_tuck") for c in (B, N)]), ("Circle, a new path", [new_path(c, "circle") for c in (B, N)]),
             ("Wrist task", [sac_final("wrist", c) for c in ("base", "residual_sac")]), ("Wrist task, 2&nbsp;kg hidden payload", [sac_final("wrist", c, "payload_2kg") for c in ("base", "residual_sac")])]
-    h = '<table><thead><tr><th>Test</th><th style="text-align:right">PID + model FF alone</th><th style="text-align:right">With the SAC correction</th></tr></thead><tbody>'
+    h = '<table><thead><tr><th>Test</th><th style="text-align:right">PID + model FF (original) alone</th><th style="text-align:right">With the SAC correction</th></tr></thead><tbody>'
     for lab, v in rows:
         print("residual SAC", lab, v); h += f"<tr><td>{lab}</td>" + "".join('<td class="h fail">Failed</td>' if x is None else f'<td class="h" style="{shade(x)}">{x:.2f}</td>' for x in v) + "</tr>"
     return h + "</tbody></table>"
@@ -253,7 +253,7 @@ for slug, nav, title, desc, lead, toc in PAGES:
 <footer class="foot"><div class="wrap">
 <div><a class="brand" href="./">{LOGO}UR7e Benchmark</a><p>Final project for EECS 106A/206A at UC Berkeley, Fall 2026. A fair comparison of learned and model-based control on a real robot arm.</p><p class="by">By Ryan Salman, Marcos Gomez Villafane, Mihir Kulkarni, Maria Vlahos and Tyler Chen. Project proposed by Valmik, Sastry Group.</p></div>
 <div><h2>Pages</h2><ul>{"".join(f'<li><a href="{href(s)}">{n}</a></li>' for s, n, *_ in PAGES)}</ul></div>
-<div><h2>Links</h2><ul><li><a href="https://github.com/mgvillafane/Benchmarking-RL-and-Model-Based-Control-for-UR7e">Website source on GitHub</a></li><li><a href="https://arxiv.org/abs/2506.17832">Leveling the Playing Field (paper)</a></li><li><a href="materials.html#media">Videos and data</a></li></ul></div>
+<div><h2>Links</h2><ul><li><a href="https://github.com/mgvillafane/Benchmarking-RL-and-Model-Based-Control-for-UR7e">Source of this website (GitHub)</a></li><li><a href="https://arxiv.org/abs/2506.17832">Leveling the Playing Field (paper)</a></li><li><a href="materials.html#media">Videos and data</a></li></ul></div>
 </div></footer>
 <script src="assets/js/data.js?v={VER}"></script>
 <script src="assets/js/site.js?v={VER}"></script>

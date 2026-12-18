@@ -39,7 +39,7 @@
 <section id="tradeoffs">
   <h2>Choices and trade-offs</h2>
   <ul class="rows">
-    <li><h3>Velocity commands, not torque</h3><p>The lab arms run PolyScope&nbsp;5.22, and direct torque control needs 5.23. Velocity is what we can run for real, but UR's inner servo then hides most of the arm's dynamics. We compare torque control in simulation only.</p></li>
+    <li><h3>Velocity commands, not torque</h3><p>The lab arms run PolyScope&nbsp;5.22, according to course staff, and direct torque control needs 5.23. Velocity is what we can run for real, but UR's inner servo then hides most of the arm's dynamics. We compare torque control in simulation only.</p></li>
     <li><h3>Re-planning impossible references</h3><p>Near the singularity we first re-plan the joint path within speed and acceleration limits. That took MPC from 15.4 to 0.64&nbsp;mm. It costs an extra planning step before the run, and it did not help PPO: trained on the re-planned path, it got 1.80&nbsp;mm on the figure-8 instead of 1.38.</p></li>
     <li><h3>PPO adjusts the reference</h3><p>Starting from the path's own velocity makes training short: one million steps, on a CPU. The price is that PPO is not learning motion from nothing. A separate policy that does is on the <a href="results.html#learning">results page</a>.</p></li>
     <li><h3>A hand-made training reward</h3><p>PPO is scored on the shared cost but learns from a tracking reward, which cut its error from 6.58 to 1.38&nbsp;mm. The model-based tuner optimizes the real score directly, so this difference works against RL.</p></li>
